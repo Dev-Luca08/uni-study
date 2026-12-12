@@ -539,6 +539,21 @@
         if (!found) { nc(c.id, { title: h.title, unit: h.unit, pages: h.pages, kind: h.kind, difficulty: h.difficulty || 3 }); changed = true; }
         try { localStorage.setItem(flag, '1'); } catch (e) {}
       });
+      // sort the course once per version: per hoofdstuk theorie → definities → formules → grafieken → werkcollege → test jezelf
+      var sk = 'us-builtin-sort:' + c.id + ':' + man.version, put = g('put');
+      var done = false; try { done = !!localStorage.getItem(sk); } catch (e) {}
+      if (!done && chs && put) {
+        try { if (cm) cm(); } catch (e) {} // refresh the cached chapter list first
+        var key = function (x) {
+          var t = nrm(x.title), hs = (t.match(/(?:^|[^a-z0-9])h ?(\d{1,2})(?![0-9])/g) || []).map(function (m) { return parseInt(m.replace(/\D/g, ''), 10); });
+          var hk = /hoofdstuk (\d{1,2})/.exec(t); if (hk) hs.push(parseInt(hk[1], 10));
+          var wc = /wc ?(\d{1,2})/.exec(t), n = hs.length ? Math.max.apply(null, hs) : wc ? parseInt(wc[1], 10) : 99;
+          var kind = /test jezelf/.test(t) ? 5 : /wc ?\d|werkcollege|oefening/.test(t) ? 4 : /grafiek/.test(t) ? 3 : /formule/.test(t) ? 2 : /defin/.test(t) ? 1 : /examen|herhal/.test(t) ? 6 : 0;
+          return [n, kind, x.order || 0];
+        };
+        chs(c.id).slice().sort(function (a, b) { var A = key(a), B = key(b); return A[0] - B[0] || A[1] - B[1] || A[2] - B[2]; }).forEach(function (x, i) { if (x.order !== i) { x.order = i; put('chapters', x); changed = true; } });
+        try { localStorage.setItem(sk, '1'); } catch (e) {}
+      }
       if (changed) { try { if (cm) cm(); } catch (e) {} rerender(); }
     } catch (e) { /* offline: try again next time */ } finally { building = false; }
   }
