@@ -567,8 +567,8 @@ CHANGE['share-exams'] = el => { cfg().shareExams = el.checked; touchSettings(); 
    and a clear STOP when the block (or the day) is done.
    ========================================================= */
 const STUDY_TYPES = ['study', 'prep', 'review', 'final'];
-const Study = { key: '', running: false, t0: 0, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '' };
-const studyQueue = () => sortItems(planDay(todayKey()).items.filter(i => STUDY_TYPES.includes(i.type) && !itemDone(i)));
+const Study = { only: '', key: '', running: false, t0: 0, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '' };
+const studyQueue = () => sortItems(planDay(todayKey()).items.filter(i => STUDY_TYPES.includes(i.type) && !itemDone(i) && (!Study.only || i.course === Study.only)));
 const studyMs = () => Study.acc + (Study.running ? Date.now() - Study.t0 : 0);
 function studyRun(on) {
   if (on === Study.running) return;
@@ -591,9 +591,10 @@ function closeStudy() {
   const d = document.getElementById('study'); if (d) d.remove();
   document.body.classList.remove('sheet-open');
   try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) { /* ignore */ }
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ }
   render();
   if (Study.after && getChapter(Study.after)) openSheet('summary-pages', { id: Study.after, fresh: true });
-  Study.key = ''; Study.after = '';
+  Study.key = ''; Study.after = ''; Study.only = '';
 }
 function studyPace(it) {
   const ls = logsFor(it.key).filter(l => l.sm && l.day === todayKey() && l.units > 0);
@@ -605,7 +606,8 @@ function drawStudy() {
   const it = findItem(Study.key), T = todayKey();
   if (!it) { closeStudy(); return; }
   const c = getCourse(it.course), ch = getChapter(it.chapter), paged = it.type === 'study' || it.type === 'prep';
-  const all = planDay(T).items.filter(i => STUDY_TYPES.includes(i.type)), nDone = all.filter(itemDone).length;
+  const all = planDay(T).items.filter(i => STUDY_TYPES.includes(i.type) && (!Study.only || i.course === Study.only)), nDone = all.filter(itemDone).length;
+  let emb = '';
   const top = `<div class="s-top"><button class="icon-btn" data-act="study-close" aria-label="Sluiten">✕</button><div class="grow"><b>${c ? emo(c) + ' ' + esc(c.name) : 'Studeren'}</b><small>${ch ? esc(ch.title) : esc(itemText(it).title.replace(/<[^>]+>/g, ''))}</small></div><span class="tag acc">${nDone}/${all.length} vandaag</span></div>`;
   let main;
   if (Study.brk) {
@@ -620,9 +622,11 @@ function drawStudy() {
       <div class="s-facts"><div><b>${Timer.fmt(studyMs())}</b><small>gestudeerd</small></div><div><b>${nDone}/${all.length}</b><small>taken klaar</small></div><div><b>${Streak.current()}</b><small>dagen op rij</small></div></div>${studyExtras()}</div>
       <div class="s-row">${next ? `<button class="btn primary" data-act="study-next">${icon('arrowr')} Volgende taak</button>` : ''}<button class="btn${next ? '' : ' primary'}" data-act="study-close">${next ? 'Stop voor nu' : 'Sluiten'}</button></div>`;
   } else if (paged) {
-    const doneU = Math.min(it.units, Math.round(itemFrac(it) * it.units)), page = it.from + doneU, pace = studyPace(it), unit = it.unit === 'dia' ? 'Dia' : it.unit === 'oef' ? 'Oefening' : it.unit === 'graf' ? 'Grafiek' : it.unit === 'def' ? 'Kaart' : 'Pagina';
+    const doneU = Math.min(it.units, Math.round(itemFrac(it) * it.units)), page = it.from + doneU, pace = studyPace(it);
+    if (it.type === 'study') emb = (window.UniPack ? UniPack.studyHtml(c, ch, page, it.to) : '') + (window.UniPdf && (!it.unit || it.unit === 'p') ? UniPdf.studyHtml(c, ch, page) : '');
+    const unit = it.unit === 'dia' ? 'Dia' : it.unit === 'oef' ? 'Oefening' : it.unit === 'graf' ? 'Grafiek' : it.unit === 'def' ? 'Kaart' : 'Pagina';
     main = `<div class="s-main"><span class="s-kind">${it.type === 'prep' ? 'Samenvatting maken' : 'Studeren'}</span>
-      <div class="s-page">${unit} ${page}</div><p class="s-sub">${it.type === 'prep' ? 'cursus ' : ''}${rangeText(it.unit, it.from, it.to)} staat vandaag gepland</p>${window.UniPack && it.type === 'study' ? UniPack.studyHtml(c, ch, page, it.to) : ''}${window.UniPdf && it.type === 'study' && (!it.unit || it.unit === 'p') ? UniPdf.studyHtml(c, ch, page) : ''}
+      <div class="s-page">${unit} ${page}</div><p class="s-sub">${it.type === 'prep' ? 'cursus ' : ''}${rangeText(it.unit, it.from, it.to)} staat vandaag gepland</p>
       <div class="s-bar" role="progressbar" aria-valuenow="${doneU}" aria-valuemin="0" aria-valuemax="${it.units}"><span style="width:${doneU / it.units * 100}%"></span></div>
       <p class="s-count">${doneU} van ${it.units} ${unitWord(it.unit, it.units)} gedaan</p>
       <div class="s-facts"><div><b data-stime>${Timer.fmt(studyMs())}</b><small>bezig</small></div><div><b>${pace ? (Math.round(pace * 10) / 10).toString().replace('.', ',') : '–'}</b><small>min per ${unitWord(it.unit, 1)}</small></div><div><b>±${fmtMin((it.units - doneU) * pace)}</b><small>nog te gaan</small></div></div></div>
@@ -637,12 +641,19 @@ function drawStudy() {
   }
   d.className = Study.running || Study.brk || Study.done ? '' : 'paused';
   d.style.setProperty('--cc', c ? c.color : 'var(--accent)');
-  d.innerHTML = `<div class="in">${top}${main}</div>`;
+  // with an exercise, theory or a book page: show it big next to the timer (under it on a phone), never in a small box
+  d.innerHTML = emb ? `<div class="in wide">${top}<div class="s-split"><div class="s-content">${emb}</div><div class="s-side">${main}</div></div></div>` : `<div class="in">${top}${main}</div>`;
 }
 function studyBlockDone() { Study.done = true; studyRun(false); beep('done'); confetti([], studyQueue().length ? 50 : 140); }
 Object.assign(ACT, {
-  'study-go'(el) { const key = el.dataset.key || (sheet && sheet.key) || ''; closeSheetIfOpen(); startStudyMode(key); },
+  'study-go'(el) { const key = el.dataset.key || (sheet && sheet.key) || ''; Study.only = ''; closeSheetIfOpen(); startStudyMode(key); },
   'study-close'() { closeStudy(); },
+  'study-course'(el) {
+    Study.only = el.dataset.id || ''; const first = studyQueue()[0];
+    if (!first) { Study.only = ''; toast('Alles voor dit vak is al gedaan vandaag!'); return; }
+    startStudyMode(first.key);
+    try { const r = document.documentElement; if (r.requestFullscreen && window.matchMedia('(min-width: 900px)').matches) r.requestFullscreen().catch(() => {}); } catch (e) { /* ignore */ }
+  },
   'study-pause'() { studyRun(!Study.running); drawStudy(); },
   'study-resume'() { Study.brk = null; Study.brkAt = studyMs(); studyRun(true); drawStudy(); },
   'study-next'() { const n = studyQueue()[0]; if (!n) { closeStudy(); return; } Object.assign(Study, { key: n.key, done: false, mark: studyMs(), budget: 0, timeUp: false, felt: '' }); studyRun(true); drawStudy(); },

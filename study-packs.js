@@ -48,8 +48,48 @@
   }
 
   /* ---------- nicer maths: stacked Σ/∏/lim, serif math font, no duplicate "Antwoord" ---------- */
+  // (a b ; c d) and |a b ; c d| → a real matrix / determinant, also when cells hold (x0,y0) or <sub>
+  function mats(h) {
+    var out = '', i = 0;
+    function close(j, open) {
+      var d = 0;
+      for (var k = j; k < h.length; k++) {
+        var ch = h.charAt(k);
+        if (ch === '<') { var e = h.indexOf('>', k); if (e < 0) return -1; k = e; continue; }
+        if (open === '|') { if (ch === '(') d++; else if (ch === ')') d--; else if (ch === '|' && k > j && d === 0) return k; }
+        else { if (ch === '(') d++; else if (ch === ')') { d--; if (d === 0) return k; } }
+      }
+      return -1;
+    }
+    function split(str, sep) { var parts = [], d = 0, cur = ''; for (var k = 0; k < str.length; k++) { var ch = str.charAt(k); if (ch === '<') { var e = str.indexOf('>', k); cur += str.slice(k, e + 1); k = e; continue; } if (ch === '(') d++; if (ch === ')') d--; if (ch === sep && d === 0) { parts.push(cur); cur = ''; } else cur += ch; } parts.push(cur); return parts; }
+    function cells(row) {
+      var t = split(row.trim(), ' ').filter(function (x) { return x !== ''; }), c = [];
+      for (var k = 0; k < t.length; k++) { if (/^[−\-+·]$/.test(t[k]) && c.length && k + 1 < t.length) { c[c.length - 1] += ' ' + t[k] + ' ' + t[++k]; } else c.push(t[k]); }
+      return c;
+    }
+    while (i < h.length) {
+      var ch = h.charAt(i);
+      if (ch === '<') { var e = h.indexOf('>', i); out += h.slice(i, e + 1); i = e + 1; continue; }
+      if (ch === '(' || ch === '|') {
+        var j = close(i, ch);
+        if (j > 0) {
+          var inner = h.slice(i + 1, j), rows = split(inner, ';');
+          if (rows.length > 1 && inner.length < 900) {
+            var cs = rows.map(cells), n = cs[0].length;
+            if (n >= 1 && n <= 6 && cs.every(function (r) { return r.length === n; })) {
+              out += '<span class="mmat' + (ch === '(' ? ' par' : ' det') + '" style="grid-template-columns:repeat(' + n + ',auto)">' + cs.map(function (r) { return r.map(function (x) { return '<span>' + x + '</span>'; }).join(''); }).join('') + '</span>';
+              i = j + 1; continue;
+            }
+          }
+        }
+      }
+      out += ch; i++;
+    }
+    return out;
+  }
   function mathify(html) {
-    var h = String(html || '').replace(/^\s*<b>\s*Antwoord\s*<\/b>\s*/i, '');
+    // entities hold a ';' that would split rows: park them until the end
+    var h = mats(String(html || '').replace(/^\s*<b>\s*Antwoord\s*<\/b>\s*/i, '').replace(/&lt;/g, '\u0002').replace(/&gt;/g, '\u0003').replace(/&amp;/g, '\u0004'));
     h = h.replace(/([ΣΠ∏∑])\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="mop"><span class="mup">$3</span><span class="msym">$1</span><span class="mlo">$2</span></span>');
     h = h.replace(/([ΣΠ∏∑])\s*<sup>([\s\S]*?)<\/sup>\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="mop"><span class="mup">$2</span><span class="msym">$1</span><span class="mlo">$3</span></span>');
     h = h.replace(/\blim\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="mop lim"><span class="msym">lim</span><span class="mlo">$1</span></span>');
@@ -90,10 +130,20 @@
     h = h.replace(/;\s+(?=[^<]*(?:<|$))/g, '<br>').replace(/(?:\s|&nbsp;){3,}/g, '<br>');
     // ⇔ / ⇒ start a new line; a chain a = b = c gets one step per line, like in a handbook
     h = h.replace(/\s*(⇔|⇒|⟺|⟹)\s*/g, '<br>$1 ');
+    // "f'x = …, f'y = …": separate equations each get their own line (commas inside brackets stay)
+    h = h.split('<br>').map(function (line) {
+      if (/mmat/.test(line)) return line;
+      var parts = [], d = 0, cur = '';
+      for (var k = 0; k < line.length; k++) { var ch = line.charAt(k); if (ch === '<') { var e = line.indexOf('>', k); cur += line.slice(k, e + 1); k = e; continue; } if (ch === '(' || ch === '[') d++; if (ch === ')' || ch === ']') d--; if (ch === ',' && d === 0 && line.charAt(k + 1) === ' ') { parts.push(cur + ','); cur = ''; k++; continue; } cur += ch; }
+      parts.push(cur);
+      return parts.filter(function (x) { return / = /.test(x); }).length >= 2 ? parts.join('<br>') : line;
+    }).join('<br>');
     h = h.split('<br>').map(function (line) {
       if (/\.\.|…|mmat/.test(line)) return line; var parts = line.split(/ = (?![^<]*>)/); if (parts.length < 3) return line;
+      if (parts.slice(1, -1).some(function (x) { return / (en|of|met|als|want) /.test(x); })) return line; // two equations joined by a word: not a chain
       return parts[0] + ' = ' + parts[1] + parts.slice(2).map(function (p) { return '<br><span class="meq">= ' + p + '</span>'; }).join('');
     }).join('<br>').replace(/^(<br>)+/, '');
+    h = h.replace(/\u0002/g, '&lt;').replace(/\u0003/g, '&gt;').replace(/\u0004/g, '&amp;');
     return '<span class="math">' + h + '</span>';
   }
 
@@ -249,6 +299,7 @@
     var re = new RegExp('(^|[^a-z0-9])' + key + '([^0-9]|$)');
     return chs(course.id).filter(function (ch) {
       var t = nrm(ch.title);
+      if (pack.kind === 'th') return !/(defin|formule|grafiek|oefen|wc ?\d)/.test(t) && (re.test(t) || new RegExp('hoofdstuk ' + key.slice(1) + '([^0-9]|$)').test(t));
       return pack.kind === 'fc' ? (t.indexOf(pack.label === 'formules' ? 'formule' : 'defin') >= 0 && re.test(t)) : pack.kind === 'graf' ? (t.indexOf('grafiek') >= 0 && re.test(t)) : re.test(t) && t.indexOf('grafiek') < 0;
     })[0] || null;
   }
@@ -263,8 +314,8 @@
         return '<div class="up-link"><span class="small muted">hoort bij</span><select class="field" data-up-map="' + p.id + '" data-up-key="' + s.key + '"><option value="">— geen hoofdstuk —</option>' + opts + '</select></div><button class="up-row" data-up-open="' + p.id + '" data-up-sec="' + s.key + '"><span class="grow"><b>' + escH(s.title) + '</b><br><span class="small muted">' +
           d + '/' + s.items.length + ' gedaan</span></span><span class="up-bar"><i style="width:' + Math.round(100 * d / s.items.length) + '%"></i></span><span aria-hidden="true">›</span></button>';
       }).join('');
-      return '<div class="stack"><div class="row" style="align-items:center"><b class="grow">' + (p.kind === 'graf' ? '📈 ' : '✏️ ') + escH(p.name) + '</b><span class="muted small">' + count(p) + (p.kind === 'graf' ? ' grafieken' : ' oefeningen') + '</span></div>' + rows +
-        '<div class="row">' + (p.srv ? '<span class="tag good">🌐 online voor iedereen</span>' : '<button class="btn sm primary" data-up-pub="' + p.id + '">🌐 Zet online voor iedereen</button>') + '<button class="btn sm" data-up-share="' + p.id + '">Stuur naar vriend</button><button class="btn sm danger" data-up-del="' + p.id + '">Verwijder</button></div></div>';
+      return '<div class="stack"><div class="row" style="align-items:center"><b class="grow">' + (p.kind === 'graf' ? '📈 ' : p.kind === 'th' ? '📘 ' : p.kind === 'fc' ? '🗂️ ' : '✏️ ') + escH(p.name) + (p.bid ? ' <span class="tag good">ingebouwd</span>' : '') + '</b><span class="muted small">' + count(p) + (p.kind === 'graf' ? ' grafieken' : p.kind === 'th' ? ' begrippen' : p.kind === 'fc' ? ' kaarten' : ' oefeningen') + '</span></div>' + rows +
+        (p.bid ? '<p class="small muted">Zit in de app zelf: iedereen met een vak Wiskunde krijgt dit automatisch.</p>' : '<div class="row">' + (p.srv ? '<span class="tag good">🌐 online voor iedereen</span>' : '<button class="btn sm primary" data-up-pub="' + p.id + '">🌐 Zet online voor iedereen</button>') + '<button class="btn sm" data-up-share="' + p.id + '">Stuur naar vriend</button><button class="btn sm danger" data-up-del="' + p.id + '">Verwijder</button></div>') + '</div>';
     }).join('<hr style="border:0;border-top:1px solid var(--line)">');
     return '<section class="card section stack"><div class="section-head"><h2>Oefenen</h2><button class="btn sm" data-up-sendc="' + escH(c.name) + '">📤 Stuur heel dit vak</button></div>' +
       (list || '<p class="muted small">Laad een oefenbundel of grafiekenbundel (HTML-bestand). Je oefent dan per werkcollege of hoofdstuk, één oefening of grafiek tegelijk, met tussenstappen en antwoord.</p>') +
@@ -308,6 +359,7 @@
       for (var j = 0; j < p.secs.length; j++) {
         var s = p.secs[j], hit = chapterFor(course, p, s.key); if (!hit || hit.id !== ch.id) continue;
         if (p.kind === 'fc') return fcQueue(p, s, ch, to ? to - n + 1 : 0);
+        if (p.kind === 'th') { if (ch.unit && ch.unit !== 'p') continue; return theoryHtml(s, ch, n); }
         var it = s.items[n - 1]; if (!it) return '';
         if (it.fc) return '<div class="up-embed up-card fc"><div class="fc-term">' + mathify(it.q) + '</div><details><summary class="btn sm">Draai om</summary><div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + (it.extra || '') + '</div></details><p class="small muted">Kende je het? Tik op ‘Kaart ' + n + ' klaar’. Nog niet? Lees het en probeer opnieuw.</p></div>';
         return '<div class="up-embed up-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' +
@@ -316,6 +368,17 @@
       }
     }
     return '';
+  }
+
+  // theory for the page you are studying: the book page is worked out from the chapter's page range
+  function theoryHtml(s, ch, n) {
+    var pages = Math.max(1, ch.pages || 1), span = (s.end || 0) - (s.start || 0) + 1, bp = s.start ? s.start + Math.min(span - 1, Math.floor((n - 1) * span / pages)) : 0;
+    var on = s.items.filter(function (it) { return it.p && it.p[0] && it.p[0] <= bp && bp <= it.p[1]; });
+    if (!on.length) { var before = s.items.filter(function (it) { return it.p && it.p[0] && it.p[0] <= bp; }); if (before.length) on = [before[before.length - 1]]; }
+    if (!on.length) return '';
+    return '<div class="up-embed th-embed"><p class="th-k">Theorie bij boek p. ' + bp + ' <span class="muted">· ' + escH(s.title) + '</span></p>' + on.map(function (it) {
+      return '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + '</article>';
+    }).join('') + '</div>';
   }
 
   /* ---------- Flashcards tab: the same cards of your courses, one place of truth ---------- */
@@ -356,7 +419,7 @@
       '<p class="small muted">' + escH(it.sub || '') + (dm[id] ? ' · <span class="up-ok">✓ gedaan</span>' : '') + '</p>' +
       '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' +
       (steps ? '<p class="up-lbl">' + (it.graf ? 'Zo teken je het' : 'Tussenstappen') + '</p><ol class="up-steps">' + steps + '</ol>' : '') +
-      (T.ans ? '<div class="up-ans"><p class="up-lbl">' + (it.graf ? 'De grafiek' : 'Antwoord') + '</p><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.ans ? '' : '<p class="muted">Geen antwoord in de bundel.</p>') + (it.extra || '') + '</div>' : '') +
+      (T.ans ? '<div class="up-ans"><p class="up-lbl">' + (it.graf ? 'De grafiek' : 'Antwoord') + '</p><div class="up-res">' + (it.graf ? it.ans : it.fm != null ? it.ans + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') : mathify(it.ans)) + '</div>' + (it.ans ? '' : '<p class="muted">Geen antwoord in de bundel.</p>') + (it.extra || '') + '</div>' : '') +
       '</article></div>' +
       '<div class="up-foot">' + (!T.ans
         ? (left > 0 ? '<button class="btn" data-up="step">Volgende stap (' + left + ')</button>' : '') + '<button class="btn primary" data-up="ans">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</button>'
@@ -452,6 +515,34 @@
     if (confirm('Toegevoegd aan je app bij het vak ' + p.course + '. Nu openen in Planning?')) location.href = 'planner.html#courses';
   }
 
+  /* ---------- built into the site (wiskunde/manifest.json): every account with a course 'Wiskunde…' gets these, always up to date ---------- */
+  var building = false;
+  async function builtin() {
+    var lc = g('listCourses'); if (building || !lc) return; building = true;
+    try {
+      var courses = lc().filter(function (c) { return !c.archived && nrm(c.name).indexOf('wiskunde') >= 0; }); if (!courses.length) return;
+      var man = await (await fetch('wiskunde/manifest.json', { cache: 'no-cache' })).json(), c = courses[0], changed = false;
+      for (var i = 0; i < man.packs.length; i++) {
+        var m = man.packs[i];
+        var have = packs.filter(function (x) { return x.bid === m.bid; })[0] || packs.filter(function (x) { return !x.bid && x.kind === m.kind && nrm(x.name) === nrm(m.name) && nrm(x.course) === nrm(c.name); })[0];
+        if (have && have.bid && have.ver === man.version && nrm(have.course) === nrm(c.name)) continue;
+        var d = await (await fetch('wiskunde/' + m.file, { cache: 'no-cache' })).json();
+        var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: man.version, name: d.name, kind: d.kind, label: d.label, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
+        if (p.kind === 'fc') ensureChapters(p);
+        await save(p); changed = true;
+      }
+      // new chapters (H9 …) once per course, so a chapter you delete yourself stays deleted
+      var chs = g('chaptersOf'), nc = g('newChapter'), cm = g('commit');
+      if (chs && nc) (man.chapters || []).forEach(function (h) {
+        var flag = 'us-builtin-ch:' + c.id + ':' + h.title; try { if (localStorage.getItem(flag)) return; } catch (e) {}
+        var words = h.match.split(' '), found = chs(c.id).some(function (x) { var t = nrm(x.title); return words.every(function (w) { return new RegExp('(^|[^a-z0-9])' + w + '([^0-9]|$)').test(t) || (w === 'h9' && /hoofdstuk 9([^0-9]|$)/.test(t)); }) && (h.unit !== 'p' || !/(defin|formule|grafiek|oefen|wc ?\d)/.test(t)); });
+        if (!found) { nc(c.id, { title: h.title, unit: h.unit, pages: h.pages, kind: h.kind, difficulty: h.difficulty || 3 }); changed = true; }
+        try { localStorage.setItem(flag, '1'); } catch (e) {}
+      });
+      if (changed) { try { if (cm) cm(); } catch (e) {} rerender(); }
+    } catch (e) { /* offline: try again next time */ } finally { building = false; }
+  }
+
   /* ---------- online: bundles for everyone who is signed in ---------- */
   function sbc() { return (g('Sync') && g('Sync').sb) || (g('Cloud') && g('Cloud').sb) || null; }
   async function me() { var s = sbc(); if (!s) return null; var r = await s.auth.getSession(); return r && r.data && r.data.session ? r.data.session.user : null; }
@@ -479,6 +570,7 @@
         var row = r.data[i], have = packs.filter(function (x) { return x.srv === row.id; })[0] || packs.filter(function (x) { return !x.srv && x.kind === row.kind && nrm(x.name) === nrm(row.name) && nrm(x.course) === nrm(row.course); })[0], t = Date.parse(row.updated_at) || 0;
         if (have && have.kind === row.kind && (have.at || 0) >= t) continue;
         if (have && have.owner === u.id && have.kind === row.kind) continue;
+        if (have && have.bid) continue; // built into the app: always the newest version
         var full = await s.from('study_packs').select('data').eq('id', row.id).single(); if (full.error) continue;
         var p = fromData(JSON.parse(await ungz(full.data.data))); if (p.kind === 'fc') ensureChapters(p);
         p.id = have ? have.id : 's-' + row.id; p.srv = row.id; p.owner = row.owner; p.at = t;
@@ -554,10 +646,12 @@
     '.math sub,.math sup{font-size:.68em;line-height:0}.math sup{vertical-align:.55em}.math sub{vertical-align:-.3em}' +
     '.mop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1}.mop .msym{font-size:1.55em;line-height:1}.mop.lim .msym{font-size:1em;font-style:normal}' +
     '.mop .mup,.mop .mlo{font-size:.62em;line-height:1.15;white-space:nowrap}.up-q .math{font-size:1.06em}.up-steps .math{display:inline}';
+  css.textContent += '.th-embed{display:grid;gap:12px}.th-k{margin:0;font-weight:800;font-size:.82rem;letter-spacing:.04em;color:var(--cc,var(--accent,#1F3FB5))}.th-card{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:16px;padding:14px 16px;display:grid;gap:8px;text-align:left}' +
+    '.th-body p{margin:0 0 6px;line-height:1.55}.th-simple{font-weight:700}.th-form{padding:10px 12px;border-radius:12px;background:var(--bg,#f6f6f8);font-size:1.12rem;line-height:2;overflow-x:auto}.th-card .pit{margin:0;padding:8px 10px;border-radius:10px;background:var(--accent-soft,#e1e7fa);font-size:.95rem}';
   document.head.appendChild(css);
   if (!document.querySelector('link[data-stix]')) { var lf = document.createElement('link'); lf.rel = 'stylesheet'; lf.dataset.stix = 1; lf.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(lf); }
 
-  window.UniPack = { flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
-  load().then(function () { if (/planner/.test(location.pathname)) importCourse(); if (packs.length) rerender(); setTimeout(pull, 2000); });
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pull(); });
+  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
+  load().then(function () { if (/planner/.test(location.pathname)) importCourse(); if (packs.length) rerender(); setTimeout(pull, 2000); setTimeout(builtin, 1500); setTimeout(builtin, 6000); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { pull(); builtin(); } });
 })();

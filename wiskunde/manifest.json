@@ -1,0 +1,67 @@
+{
+ "version": "2026-12-12b",
+ "match": "wiskunde",
+ "packs": [
+  {
+   "bid": "wis-fc-h9",
+   "file": "wis-fc-h9.json",
+   "name": "Flashcards H9 Extremum-onderzoek meer veranderlijken",
+   "kind": "fc",
+   "n": 37
+  },
+  {
+   "bid": "wis-fo-h9",
+   "file": "wis-fo-h9.json",
+   "name": "Formules H9 Extremum-onderzoek meer veranderlijken",
+   "kind": "fc",
+   "n": 38
+  },
+  {
+   "bid": "wis-th-h9",
+   "file": "wis-th-h9.json",
+   "name": "Theorie H9 Wiskunde TEW (per boekpagina)",
+   "kind": "th",
+   "n": 33
+  },
+  {
+   "bid": "wis-oef-h9",
+   "file": "wis-oef-h9.json",
+   "name": "Oefeningen H9 Wiskunde TEW",
+   "kind": "oef",
+   "n": 35
+  },
+  {
+   "bid": "wis-graf-h9",
+   "file": "wis-graf-h9.json",
+   "name": "Grafieken H9 Wiskunde TEW",
+   "kind": "graf",
+   "n": 9
+  }
+ ],
+ "chapters": [
+  {
+   "match": "h9",
+   "title": "H9 Extremum-onderzoek (meer veranderlijken)",
+   "unit": "p",
+   "pages": 36,
+   "kind": "theorie",
+   "difficulty": 4
+  },
+  {
+   "match": "wc8",
+   "title": "WC8 · H9 oefeningen",
+   "unit": "oef",
+   "pages": 35,
+   "kind": "oefeningen",
+   "difficulty": 4
+  },
+  {
+   "match": "h9 grafiek",
+   "title": "H9 grafieken",
+   "unit": "graf",
+   "pages": 9,
+   "kind": "oefeningen",
+   "difficulty": 3
+  }
+ ]
+}

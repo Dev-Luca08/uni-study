@@ -482,6 +482,19 @@ function courseCard(c) {
     </button>`;
 }
 
+// "Vandaag voor dit vak": how long and how much, with one button that starts the study screen for this course only
+function courseTodayHtml(c) {
+  const T = todayKey(), all = sortItems(planDay(T).items.filter(i => i.course === c.id && STUDY_TYPES.includes(i.type)));
+  if (!all.length) return '';
+  const open = all.filter(i => !itemDone(i)), mins = sum(open, i => i.min);
+  const rows = all.map(i => { const t = itemText(i), d = itemDone(i); return `<li class="${d ? 'done' : ''}"><span class="ct-dot">${d ? '✓' : ''}</span><span class="grow"><b>${t.title}</b><small>${t.meta}</small></span><span class="num muted">±${fmtMin(i.min)}</span></li>`; }).join('');
+  return `<section class="card section course-today" style="${cc(c)}">
+      <div class="ct-head"><div class="grow"><p class="ct-k">Vandaag voor ${esc(c.name)}</p><p class="ct-big">${open.length ? `±${fmtMin(mins)}` : 'Klaar voor vandaag 🎉'}</p><p class="muted small">${open.length ? `${plural(open.length, 'taak', 'taken')} te gaan · ${all.length - open.length}/${all.length} klaar` : `${all.length}/${all.length} taken gedaan`}</p></div>
+        ${open.length ? `<button class="btn primary ct-go" data-act="study-course" data-id="${c.id}">${icon('play')} Start studeren</button>` : ''}</div>
+      <ol class="ct-list">${rows}</ol>
+    </section>`;
+}
+
 function renderCourse(c) {
   const p = courseProgress(c), r = buildPlan().info[c.id] || {}, T = todayKey();
   const wl = courseWeekLoad(c.id);
@@ -509,6 +522,7 @@ function renderCourse(c) {
       <div class="info-chips">${chips}</div>
       ${exam && exam >= T ? `<div class="row"><a class="btn xs" href="${esc(gcalLink(c))}" target="_blank" rel="noopener">📆 Google Agenda</a><button class="btn xs" data-act="ics-course" data-id="${c.id}">📆 Apple/Outlook (.ics)</button></div>` : ''}
     </section>
+    ${courseTodayHtml(c)}
     <section class="section stack">
       ${state1}
       <div class="kv">

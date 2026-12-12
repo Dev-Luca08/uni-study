@@ -548,3 +548,33 @@ table.grades td.n { text-align: right; font-variant-numeric: tabular-nums; }
 #study .fg { background: var(--good-soft); color: var(--good); border-color: transparent; }
 
 .more-box>summary{cursor:pointer;list-style:none;padding:4px 0}.more-box>summary::after{content:' ›';color:var(--muted)}.more-box[open]>summary::after{content:' ⌄'}.more-box>.card{box-shadow:none;border:0;padding:12px 0 0}
+
+/* ---------- studeerscherm met inhoud: groot naast de timer (onder elkaar op een gsm) ---------- */
+#study .in.wide { max-width: 1320px; }
+#study .s-split { flex: 1; display: grid; gap: 16px; align-items: start; padding-bottom: 12px; }
+#study .s-content { min-width: 0; display: grid; gap: 12px; }
+#study .s-content .up-embed { max-height: none; overflow: visible; width: 100%; margin: 0; font-size: 1.08rem; }
+#study .s-content .up-card { max-width: none; }
+#study .s-content .pdf-view img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+#study .s-side { display: flex; flex-direction: column; gap: 12px; }
+#study .s-side .s-main { flex: none; padding: 4px 0; }
+#study .in.wide .s-page { font-size: clamp(2.2rem, 9vw, 3.4rem); }
+#study .s-content .fcq { max-height: none; min-height: 40vh; }
+@media (min-width: 900px) {
+  #study .s-split { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+  #study .s-side { position: sticky; top: 12px; }
+  #study .s-content .up-embed { font-size: 1.15rem; }
+}
+
+/* ---------- vak: vandaag ---------- */
+.course-today { display: grid; gap: 12px; border-left: 6px solid var(--cc, var(--accent)); }
+.course-today .ct-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.course-today .ct-k { margin: 0; font-weight: 800; font-size: .85rem; color: var(--cc, var(--accent)); }
+.course-today .ct-big { margin: 2px 0; font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.course-today .ct-go { min-height: 56px; padding: 0 22px; font-size: 1.1rem; background: var(--cc, var(--accent)); border-color: transparent; }
+.course-today .ct-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.course-today .ct-list li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.course-today .ct-list li small { display: block; color: var(--muted); }
+.course-today .ct-list li.done { opacity: .55; }
+.course-today .ct-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--cc, var(--accent)); display: grid; place-items: center; font-size: .75rem; color: var(--cc, var(--accent)); font-weight: 800; }
+@media (max-width: 600px) { .course-today .ct-go { width: 100%; } }
