@@ -530,6 +530,9 @@
         var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: man.version, name: d.name, kind: d.kind, label: d.label, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
         if (p.kind === 'fc') ensureChapters(p);
         await save(p); changed = true;
+        // the same bundle downloaded twice (it was online twice): keep only the built-in one
+        var dups = packs.filter(function (x) { return x.id !== p.id && !x.bid && x.kind === m.kind && nrm(x.name) === nrm(m.name); });
+        for (var di = 0; di < dups.length; di++) await remove(dups[di].id);
       }
       // new chapters (H9 …) once per course, so a chapter you delete yourself stays deleted
       var chs = g('chaptersOf'), nc = g('newChapter'), cm = g('commit');
@@ -582,7 +585,7 @@
       var r = await s.from('study_packs').select('id,owner,course,name,kind,items,updated_at').neq('kind', 'pdf'); if (r.error || !r.data) return;
       var changed = false;
       for (var i = 0; i < r.data.length; i++) {
-        var row = r.data[i], have = packs.filter(function (x) { return x.srv === row.id; })[0] || packs.filter(function (x) { return !x.srv && x.kind === row.kind && nrm(x.name) === nrm(row.name) && nrm(x.course) === nrm(row.course); })[0], t = Date.parse(row.updated_at) || 0;
+        var row = r.data[i], have = packs.filter(function (x) { return x.srv === row.id; })[0] || packs.filter(function (x) { return x.bid && x.kind === row.kind && nrm(x.name) === nrm(row.name); })[0] || packs.filter(function (x) { return !x.srv && x.kind === row.kind && nrm(x.name) === nrm(row.name) && nrm(x.course) === nrm(row.course); })[0], t = Date.parse(row.updated_at) || 0;
         if (have && have.kind === row.kind && (have.at || 0) >= t) continue;
         if (have && have.owner === u.id && have.kind === row.kind) continue;
         if (have && have.bid) continue; // built into the app: always the newest version

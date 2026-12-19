@@ -1,7 +1,133 @@
 {
- "version": "2026-12-12b",
+ "version": "2026-12-19a",
  "match": "wiskunde",
  "packs": [
+  {
+   "bid": "wis-fc-h1",
+   "file": "wis-fc-h1.json",
+   "name": "Flashcards H1 Inleiding",
+   "kind": "fc",
+   "n": 29
+  },
+  {
+   "bid": "wis-fc-h2",
+   "file": "wis-fc-h2.json",
+   "name": "Flashcards H2 Functies",
+   "kind": "fc",
+   "n": 44
+  },
+  {
+   "bid": "wis-fc-h3",
+   "file": "wis-fc-h3.json",
+   "name": "Flashcards H3 Limieten en continuïteit",
+   "kind": "fc",
+   "n": 18
+  },
+  {
+   "bid": "wis-fc-h4",
+   "file": "wis-fc-h4.json",
+   "name": "Flashcards H4 Afgeleiden",
+   "kind": "fc",
+   "n": 37
+  },
+  {
+   "bid": "wis-fc-h5",
+   "file": "wis-fc-h5.json",
+   "name": "Flashcards H5 Extremum-onderzoek",
+   "kind": "fc",
+   "n": 23
+  },
+  {
+   "bid": "wis-fc-h6",
+   "file": "wis-fc-h6.json",
+   "name": "Flashcards H6 Functies van meer veranderlijken",
+   "kind": "fc",
+   "n": 20
+  },
+  {
+   "bid": "wis-fc-h7",
+   "file": "wis-fc-h7.json",
+   "name": "Flashcards H7 Limieten en continuïteit",
+   "kind": "fc",
+   "n": 6
+  },
+  {
+   "bid": "wis-fc-h8",
+   "file": "wis-fc-h8.json",
+   "name": "Flashcards H8 Partiële afgeleiden",
+   "kind": "fc",
+   "n": 33
+  },
+  {
+   "bid": "wis-fo-h1",
+   "file": "wis-fo-h1.json",
+   "name": "Formules H1 Inleiding",
+   "kind": "fc",
+   "n": 34
+  },
+  {
+   "bid": "wis-fo-h2",
+   "file": "wis-fo-h2.json",
+   "name": "Formules H2 Functies",
+   "kind": "fc",
+   "n": 58
+  },
+  {
+   "bid": "wis-fo-h3",
+   "file": "wis-fo-h3.json",
+   "name": "Formules H3 Limieten en continuïteit",
+   "kind": "fc",
+   "n": 22
+  },
+  {
+   "bid": "wis-fo-h4",
+   "file": "wis-fo-h4.json",
+   "name": "Formules H4 Afgeleiden",
+   "kind": "fc",
+   "n": 53
+  },
+  {
+   "bid": "wis-fo-h5",
+   "file": "wis-fo-h5.json",
+   "name": "Formules H5 Extremum-onderzoek",
+   "kind": "fc",
+   "n": 18
+  },
+  {
+   "bid": "wis-fo-h6",
+   "file": "wis-fo-h6.json",
+   "name": "Formules H6 Functies van meer veranderlijken",
+   "kind": "fc",
+   "n": 19
+  },
+  {
+   "bid": "wis-fo-h7",
+   "file": "wis-fo-h7.json",
+   "name": "Formules H7 Limieten en continuïteit",
+   "kind": "fc",
+   "n": 4
+  },
+  {
+   "bid": "wis-fo-h8",
+   "file": "wis-fo-h8.json",
+   "name": "Formules H8 Partiële afgeleiden",
+   "kind": "fc",
+   "n": 40
+  },
+  {
+   "bid": "wis-graf",
+   "file": "wis-graf.json",
+   "name": "Grafieken Wiskunde TEW",
+   "kind": "graf",
+   "n": 47
+  },
+  {
+   "bid": "wis-oef",
+   "file": "wis-oef.json",
+   "name": "Oefenbundel Wiskunde TEW",
+   "kind": "oef",
+   "n": 264
+  },
   {
    "bid": "wis-fc-h9",
    "file": "wis-fc-h9.json",
