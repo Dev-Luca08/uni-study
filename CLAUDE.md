@@ -44,3 +44,15 @@ Regels:
   - vragen die alleen over eigenschappen gaan.
 - **Leerstof blijft zoals in de cursus.** Theorie-, formule- en flashcardkaarten die de regel van Sarrus uit de cursus geven (bijvoorbeeld "Determinant 3×3 (Sarrus)", het bewijs van Eig 9.4) pas je niet aan. De voorbeelden in `MATEX` volgen dit ook: alleen een kaart die over Sarrus gaat, krijgt een Sarrus-voorbeeld.
 - Controleer elke uitkomst met een andere methode, zoals Gauss-eliminatie of de oplossing terug invullen.
+
+## Goniometrie (`goniometrie.html`, `gonio.js`, `gonio.css`, `gonio-data.js`)
+
+- Alle hoeken en exacte waarden komen uit `gonio-data.js`. Maak nergens een eigen tabel met waarden.
+- Het vierkantsworteltrucje staat centraal: √0/2, √1/2, √2/2, √3/2, √4/2. Die notatie wordt nooit automatisch vereenvoudigd (de vereenvoudigde tabel staat er apart naast).
+- Tangens bij 90° en 270° is uitdrukkelijk **niet gedefinieerd**. In de afleiding: tan 90° = (√4/2)/(√0/2) = √4/√0 = 2/0.
+- Elke tangensafleiding neemt dezelfde stappen: de 2'en vallen weg → √a/√b → uitrekenen.
+- Kleuren: cosinus blauw, sinus rood, tangens groen, referentiehoek paars.
+- Vaste methode in uitwerkingen: hoek → kwadrant → referentiehoek → worteltabel → teken → berekening.
+- Grid-kolommen op gsm altijd `minmax(0, 1fr)`, nooit `1fr`: anders maakt de cirkel de pagina breder dan het scherm.
+- Draai `node tests/gonio-math.test.js` na elke wijziging: alle controles moeten slagen.
+- Zet geen punt direct na een breuk in een oefentekst: die punt komt dan in de noemer.
