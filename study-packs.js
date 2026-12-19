@@ -95,8 +95,8 @@
     h = h.replace(/\blim\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="mop lim"><span class="msym">lim</span><span class="mlo">$1</span></span>');
     h = h.replace(/∫\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="mop"><span class="mup">$2</span><span class="msym">∫</span><span class="mlo">$1</span></span>');
     // real fractions: a/b, (..)/(..), [..]/h, df/dx (not for words like en/of)
-    var opnd = '(\\[[^\\[\\]]{1,80}\\]|\\((?:[^()]|\\([^()]*\\)){1,80}\\)|[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
-    var tok = '([∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
+    var opnd = '(\\[[^\\[\\]]{1,80}\\]|\\((?:[^()]|\\([^()]*\\)){1,80}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
+    var tok = '(√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var frac = function (all, a, b) {
       if (/^[A-Za-z]{3,}$/.test(a) && /^[A-Za-z]{3,}$/.test(b)) return all;
       var strip = function (x) { return (/^\(.*\)$/.test(x) && x.indexOf(')') === x.length - 1) || /^\[.*\]$/.test(x) ? x.slice(1, -1) : x; };
@@ -144,8 +144,59 @@
       return parts[0] + ' = ' + parts[1] + parts.slice(2).map(function (p) { return '<br><span class="meq">= ' + p + '</span>'; }).join('');
     }).join('<br>').replace(/^(<br>)+/, '');
     h = h.replace(/\u0002/g, '&lt;').replace(/\u0003/g, '&gt;').replace(/\u0004/g, '&amp;');
+    // √2, √x: a real root sign with a bar over the number (not for √K·A, where the reach of the root is unclear)
+    h = h.replace(/√(\d+|[a-zA-Zπ])(?![·\w(])/g, '<span class="msq">√<span>$1</span></span>');
     return '<span class="math">' + h + '</span>';
   }
+
+  /* ---------- goniometrie: een knop bij oefeningen opent de cirkel erboven, je oefening blijft staan ---------- */
+  var GSTD = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
+  function gonioOf(it) {
+    if (!it) return null;
+    var t = [it.q, (it.steps || []).join(' '), it.graf ? '' : it.ans, it.title || ''].join(' ').replace(/<[^>]+>/g, ' ');
+    var polar = /poolco|pool ?→|→ ?pool|cartesisch|\(r, ?φ\)/i.test(t);
+    var trig = /\b(sin|cos|tan|cot|bgsin|bgcos|bgtan)\b|sinus|cosinus|tangens|gonio|eenheidscirkel|hoofdwaarden/i.test(t);
+    if (!polar && !(trig && /π|°|√|gonio|hoofdwaarden|eenheidscirkel|\bbg(sin|cos|tan)/i.test(t))) return null;
+    var a = null, m = /\b(?:sin|cos|tan)\s*\(?\s*(\d*)\s*π\s*\/\s*(\d+)/i.exec(t), d = /\b(?:sin|cos|tan)\s*\(?\s*(\d+)\s*°/i.exec(t);
+    if (m) a = (m[1] ? +m[1] : 1) * 180 / +m[2]; else if (d) a = +d[1]; else if (/\b(?:sin|cos|tan)\s*\(?\s*π\b/i.test(t)) a = 180;
+    if (a != null) { a = ((a % 360) + 360) % 360; if (GSTD.indexOf(a) < 0) a = null; }
+    return { polar: polar, a: a };
+  }
+  function gonioBtns(it) {
+    var gi = gonioOf(it); if (!gi) return '';
+    var ga = gi.a != null ? ' data-ga="' + gi.a + '"' : '';
+    return '<div class="up-gonio"><button type="button" class="btn sm soft" data-gonio="cirkel"' + ga + '>📐 Bekijk goniometrische cirkel</button><button type="button" class="btn sm soft" data-gonio="trucje"' + ga + '>√ Vierkantsworteltrucje</button>' +
+      (gi.polar ? '<button type="button" class="btn sm soft" data-gonio="pool">Poolcoördinaten</button>' : '') + '</div>';
+  }
+  var gonioBack = null;
+  function gonioOpen(hash, deg) {
+    var ov = document.getElementById('gonio-ov'), src = 'goniometrie.html?embed=1' + (deg != null ? '&a=' + deg : '') + '#' + (hash || 'cirkel');
+    gonioBack = { focus: document.activeElement, overflow: document.body.style.overflow };
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'gonio-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Goniometrische cirkel');
+      ov.innerHTML = '<div class="gov-top"><button type="button" class="btn sm primary" data-gonio-close>‹ Terug naar je oefening</button><b class="grow">Goniometrische cirkel</b><a class="btn sm ghost" href="goniometrie.html" target="_blank" rel="noopener">Open als pagina ↗</a></div><iframe title="Goniometrische cirkel en vierkantsworteltrucje" src="' + src + '"></iframe>';
+      document.body.appendChild(ov);
+    } else {
+      var fr = ov.querySelector('iframe');
+      try { fr.contentWindow.postMessage({ type: 'gonio-go', deg: deg, hash: hash || 'cirkel' }, location.origin); } catch (e) { fr.src = src; }
+      ov.hidden = false;
+    }
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { var f = ov.querySelector('iframe'); try { f.focus(); } catch (e) {} }, 50);
+  }
+  function gonioIsOpen() { var ov = document.getElementById('gonio-ov'); return !!ov && !ov.hidden; }
+  function gonioClose() {
+    var ov = document.getElementById('gonio-ov'); if (!ov) return; ov.hidden = true; // kept loaded: next time it opens at once, with your settings
+    document.body.style.overflow = gonioBack ? gonioBack.overflow : '';
+    if (gonioBack && gonioBack.focus && gonioBack.focus.focus) try { gonioBack.focus.focus(); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-gonio],[data-gonio-close]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.hasAttribute('data-gonio-close')) gonioClose(); else gonioOpen(b.dataset.gonio, b.dataset.ga != null ? +b.dataset.ga : null);
+  }, true);
+  window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.type === 'gonio-close') gonioClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && gonioIsOpen()) { e.stopImmediatePropagation(); gonioClose(); } }, true);
 
   var MATEX = [
     [/hessiaan/, 'f(x,y) = x²y + y³<br>f″<sub>xx</sub> = 2y<br>f″<sub>xy</sub> en f″<sub>yx</sub> = 2x<br>f″<sub>yy</sub> = 6y<br>⇒ Hf = (2y 2x ; 2x 6y)'],
@@ -319,8 +370,9 @@
       return '<div class="stack"><div class="row" style="align-items:center"><b class="grow">' + (p.kind === 'graf' ? '📈 ' : p.kind === 'th' ? '📘 ' : p.kind === 'fc' ? '🗂️ ' : '✏️ ') + escH(p.name) + (p.bid ? ' <span class="tag good">ingebouwd</span>' : '') + '</b><span class="muted small">' + count(p) + (p.kind === 'graf' ? ' grafieken' : p.kind === 'th' ? ' begrippen' : p.kind === 'fc' ? ' kaarten' : ' oefeningen') + '</span></div>' + rows +
         (p.bid ? '<p class="small muted">Zit in de app zelf: iedereen met een vak Wiskunde krijgt dit automatisch.</p>' : '<div class="row">' + (p.srv ? '<span class="tag good">🌐 online voor iedereen</span>' : '<button class="btn sm primary" data-up-pub="' + p.id + '">🌐 Zet online voor iedereen</button>') + '<button class="btn sm" data-up-share="' + p.id + '">Stuur naar vriend</button><button class="btn sm danger" data-up-del="' + p.id + '">Verwijder</button></div>') + '</div>';
     }).join('<hr style="border:0;border-top:1px solid var(--line)">');
+    var gon = nrm(c.name).indexOf('wiskunde') >= 0 ? '<button class="up-row" data-gonio="cirkel"><span class="grow"><b>📐 Goniometrische cirkel en vierkantsworteltrucje</b><br><span class="small muted">Theorie: standaardhoeken, kwadranten, referentiehoek, poolcoördinaten en oefenmodi</span></span><span aria-hidden="true">›</span></button>' : '';
     return '<section class="card section stack"><div class="section-head"><h2>Oefenen</h2><button class="btn sm" data-up-sendc="' + escH(c.name) + '">📤 Stuur heel dit vak</button></div>' +
-      (list || '<p class="muted small">Laad een oefenbundel of grafiekenbundel (HTML-bestand). Je oefent dan per werkcollege of hoofdstuk, één oefening of grafiek tegelijk, met tussenstappen en antwoord.</p>') +
+      gon + (list || '<p class="muted small">Laad een oefenbundel of grafiekenbundel (HTML-bestand). Je oefent dan per werkcollege of hoofdstuk, één oefening of grafiek tegelijk, met tussenstappen en antwoord.</p>') +
       '<label class="btn sm" style="justify-self:start">📚 Oefenbundel, grafieken of flashcards toevoegen<input type="file" accept=".html,.htm,text/html,.xlsx,.xls,.csv,.ods" multiple hidden data-up-file="' + escH(c.name) + '"></label></section>';
   }
 
@@ -336,7 +388,7 @@
     if (!FQ.queue.length) return '<div class="up-embed up-card fc fcq"><p class="fc-term">🎉 Alle kaarten voor vandaag gekend!</p></div>';
     var idx = FQ.queue[0], it = s.items[idx], st = FQ.streak[idx] || 0;
     return '<div class="up-embed up-card fc fcq"><p class="small muted">' + FQ.queue.length + ' kaart' + (FQ.queue.length === 1 ? '' : 'en') + ' te gaan · ' + (st ? '1× goed, nog 1× om te kennen' : 'nieuw of nog niet gekend') + '</p>' +
-      '<div class="fc-term">' + mathify(it.q) + '</div>' +
+      '<div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) +
       (FQ.flip ? '<div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div><div class="fcq-btns"><button class="btn" data-fcq="no">Nog niet</button><button class="btn primary" data-fcq="yes">Ken ik ✓</button></div>'
         : '<div class="fcq-btns"><button class="btn primary" data-fcq="flip" style="grid-column:1/-1">Draai om</button></div>') + '</div>';
   }
@@ -363,8 +415,8 @@
         if (p.kind === 'fc') return fcQueue(p, s, ch, to ? to - n + 1 : 0);
         if (p.kind === 'th') { if (ch.unit && ch.unit !== 'p') continue; return theoryHtml(s, ch, n); }
         var it = s.items[n - 1]; if (!it) return '';
-        if (it.fc) return '<div class="up-embed up-card fc"><div class="fc-term">' + mathify(it.q) + '</div><details><summary class="btn sm">Draai om</summary><div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + (it.extra || '') + '</div></details><p class="small muted">Kende je het? Tik op ‘Kaart ' + n + ' klaar’. Nog niet? Lees het en probeer opnieuw.</p></div>';
-        return '<div class="up-embed up-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' +
+        if (it.fc) return '<div class="up-embed up-card fc"><div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) + '<details><summary class="btn sm">Draai om</summary><div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + (it.extra || '') + '</div></details><p class="small muted">Kende je het? Tik op ‘Kaart ' + n + ' klaar’. Nog niet? Lees het en probeer opnieuw.</p></div>';
+        return '<div class="up-embed up-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
           (it.steps.length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
           '<details><summary class="btn sm">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</summary><div class="up-ans"><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.extra || '') + '</div></details></div>';
       }
@@ -419,7 +471,7 @@
     box.innerHTML = '<div class="up-top"><button class="up-x" data-up="close" aria-label="Sluiten">✕</button><div class="grow"><b>' + escH(T.s.title) + '</b><div class="up-bar wide"><i style="width:' + Math.round(100 * d / n) + '%"></i></div></div><span class="small muted">' + (T.i + 1) + '/' + n + '</span></div>' +
       '<div class="up-body"><article class="up-card">' +
       '<p class="small muted">' + escH(it.sub || '') + (dm[id] ? ' · <span class="up-ok">✓ gedaan</span>' : '') + '</p>' +
-      '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' +
+      '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
       (steps ? '<p class="up-lbl">' + (it.graf ? 'Zo teken je het' : 'Tussenstappen') + '</p><ol class="up-steps">' + steps + '</ol>' : '') +
       (T.ans ? '<div class="up-ans"><p class="up-lbl">' + (it.graf ? 'De grafiek' : 'Antwoord') + '</p><div class="up-res">' + (it.graf ? it.ans : it.fm != null ? it.ans + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') : mathify(it.ans)) + '</div>' + (it.ans ? '' : '<p class="muted">Geen antwoord in de bundel.</p>') + (it.extra || '') + '</div>' : '') +
       '</article></div>' +
@@ -587,11 +639,11 @@
       for (var i = 0; i < r.data.length; i++) {
         var row = r.data[i], have = packs.filter(function (x) { return x.srv === row.id; })[0] || packs.filter(function (x) { return !x.srv && x.kind === row.kind && nrm(x.name) === nrm(row.name) && nrm(x.course) === nrm(row.course); })[0], t = Date.parse(row.updated_at) || 0;
         if (have && have.kind === row.kind && (have.at || 0) >= t) continue;
-        if (have && have.owner === u.id && have.kind === row.kind) continue;
+        // your own bundles also update when the online copy is newer (e.g. a corrected worked solution); a copy you published later stays
         if (have && have.bid) continue; // built into the app: always the newest version
         var full = await s.from('study_packs').select('data').eq('id', row.id).single(); if (full.error) continue;
         var p = fromData(JSON.parse(await ungz(full.data.data))); if (p.kind === 'fc') ensureChapters(p);
-        p.id = have ? have.id : 's-' + row.id; p.srv = row.id; p.owner = row.owner; p.at = t;
+        p.id = have ? have.id : 's-' + row.id; p.srv = row.id; p.owner = row.owner; p.at = t; if (have && have.map) p.map = have.map; // keep your own chapter links
         await save(p); changed = true;
       }
       if (changed) rerender();
@@ -667,6 +719,11 @@
     // Laplace: the full expansion stays one line and scrolls sideways on a phone (.lx); .vm = determinant bars from imported bundles
     '.up-steps li>div{min-width:0;flex:1}.lx{display:block;width:0;min-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;overflow-wrap:normal;padding:4px 0 8px;-webkit-overflow-scrolling:touch}' +
     '.vm{display:inline-grid;vertical-align:middle;column-gap:.75em;padding:1px .45em;margin:0 .2em;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;line-height:1.3;text-align:center;white-space:nowrap}.vm.c2{grid-template-columns:repeat(2,auto)}.vm.c3{grid-template-columns:repeat(3,auto)}';
+  css.textContent += '.msq{white-space:nowrap}.msq>span{border-top:.07em solid currentColor;padding:0 .06em;margin-left:.02em}' +
+    '.up-gonio{display:flex;flex-wrap:wrap;gap:6px}.up-gonio .btn{white-space:normal}' +
+    '#gonio-ov{position:fixed;inset:0;z-index:95;background:var(--bg,#f6f6f8);display:grid;grid-template-rows:auto 1fr}#gonio-ov[hidden]{display:none}' +
+    '#gonio-ov .gov-top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-bottom:1px solid var(--line,#ddd);background:var(--surface,#fff);color:var(--ink,#111)}' +
+    '#gonio-ov iframe{border:0;width:100%;height:100%;background:var(--bg,#f6f6f8)}';
   css.textContent += '.th-embed{display:grid;gap:12px}.th-k{margin:0;font-weight:800;font-size:.82rem;letter-spacing:.04em;color:var(--cc,var(--accent,#1F3FB5))}.th-card{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:16px;padding:14px 16px;display:grid;gap:8px;text-align:left}' +
     '.th-body p{margin:0 0 6px;line-height:1.55}.th-simple{font-weight:700}.th-form{padding:10px 12px;border-radius:12px;background:var(--bg,#f6f6f8);font-size:1.12rem;line-height:2;overflow-x:auto}.th-card .pit{margin:0;padding:8px 10px;border-radius:10px;background:var(--accent-soft,#e1e7fa);font-size:.95rem}';
   document.head.appendChild(css);

@@ -10,11 +10,22 @@ Statische site (GitHub Pages: https://dev-luca08.github.io/uni-study/) zonder bu
 - `study-packs.js` toont oefeningen (`q`, `steps[]`, `ans`) via `mathify()`.
 - Supabase `study_packs`: pakketten die gebruikers zelf importeerden, zoals de "Oefenbundel Wiskunde TEW" met WC1–WC7. De kolom `data` is gzip+base64. Pas daar niets aan zonder eerst een back-up te maken, en werk alleen per record-ID.
 
+## Goniometrie (`goniometrie.html`)
+
+- Alle waarden komen uit `gonio-data.js` (`window.Gonio`): sin = teken·√k/2, cos = teken·√(4−k)/2, k = 0…4. Voeg nergens een eigen tabel met waarden toe; lees ze daar.
+- In de leerweergave blijft de wortelnotatie √0/2 … √4/2 staan. Vereenvoudigd (½, 1, 0) staat er alleen naast.
+- Tangens bij 90° en 270° is expliciet `null` (niet gedefinieerd), nooit via kommagetallen.
+- Kleuren: cosinus blauw, sinus rood, tangens groen, referentiehoek paars.
+- Uitgewerkte gonio-oplossingen volgen: hoek → kwadrant → referentiehoek → worteltabel (positief) → teken → berekening.
+- `study-packs.js` toont bij een oefening met sin/cos/tan + π, °, √ of poolcoördinaten de knoppen "Bekijk goniometrische cirkel" en "Vierkantsworteltrucje" (overlay met iframe, `?embed=1`).
+- Test: `node tests/gonio-math.test.js` (alle 17 hoeken: x = cos, y = sin, x² + y² = 1, tan = sin/cos).
+
 ## Notatie in de oefeningen (zie `mathify()` in `study-packs.js`)
 
 - `(a b ; c d)` wordt een matrix, `|a b ; c d|` een determinant met strepen. Cellen scheid je met een spatie, rijen met ` ; `.
 - `<span class="lx">…</span>` houdt een lange formule op één regel. Op een smalle gsm scrolt die regel horizontaal.
 - Vermijd `"; "` in gewone tekst: dat wordt een nieuwe regel. `⇒` en `⇔` beginnen ook een nieuwe regel.
+- `√2/2` wordt een breuk met √2 in de teller; `√3`, `√x` krijgen een streep. Zet geen punt direct na een breuk (`π/4.`): die belandt in de noemer.
 
 ## Standaard: determinanten met de Laplace-ontwikkeling
 
