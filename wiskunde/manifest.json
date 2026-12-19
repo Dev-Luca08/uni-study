@@ -1,5 +1,5 @@
 {
- "version": "2026-12-19a",
+ "version": "2026-12-19b",
  "match": "wiskunde",
  "packs": [
   {
@@ -64,6 +64,13 @@
    "name": "Formules H1 Inleiding",
    "kind": "fc",
    "n": 34
+  },
+  {
+   "bid": "wis-fc-gonio-h1",
+   "file": "wis-fc-gonio-h1.json",
+   "name": "Flashcards H1 Goniometrie (worteltrucje)",
+   "kind": "fc",
+   "n": 22
   },
   {
    "bid": "wis-fo-h2",
