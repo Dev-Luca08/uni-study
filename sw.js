@@ -1,6 +1,6 @@
 /* Uni Study ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â offline support (made by Luca Cicarelli) */
-const VERSION = 'uni-study-v37';
-const LOCAL = ['./', './index.html', './flashcards.html', './planner.html', './planner.css', './theme.js', './icons.js', './planner-core.js', './planner-plan.js', './planner-ui.js', './planner-extra.js', './planner-simple.js', './navbar.js', './study-packs.js', './course-pdf.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const VERSION = 'uni-study-v39';
+const LOCAL = ['./', './index.html', './flashcards.html', './planner.html', './planner.css', './theme.js', './icons.js', './planner-core.js', './planner-plan.js', './planner-ui.js', './planner-extra.js', './planner-simple.js', './navbar.js', './study-packs.js', './course-pdf.js', './goniometrie.html', './gonio.css', './gonio.js', './gonio-data.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const REMOTE = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
@@ -56,7 +56,7 @@ self.addEventListener('fetch', event => {
     // Show the saved version at once, fetch a fresh one in the background
     event.respondWith((async () => {
       const cache = await caches.open(VERSION);
-      const key = req.mode === 'navigate' ? (/planner\.html$/.test(url.pathname) ? './planner.html' : /flashcards\.html$/.test(url.pathname) ? './flashcards.html' : './index.html') : req;
+      const key = req.mode === 'navigate' ? (/planner\.html$/.test(url.pathname) ? './planner.html' : /flashcards\.html$/.test(url.pathname) ? './flashcards.html' : /goniometrie\.html$/.test(url.pathname) ? './goniometrie.html' : './index.html') : req;
       const hit = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
       const fresh = fetch(req).then(res => { if (res.ok) cache.put(key, res.clone()); return res; }).catch(() => null);
       if (hit) { event.waitUntil(fresh); return hit; }

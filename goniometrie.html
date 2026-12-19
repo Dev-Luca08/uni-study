@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Uni Study: de goniometrische cirkel met het vierkantsworteltrucje, kwadranten, referentiehoeken, poolcoördinaten en oefenmodi. Made by Luca Cicarelli.">
+<meta name="theme-color" content="#1F3FB5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Uni Study — Goniometrische cirkel</title>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('is-embed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="planner.css">
+<link rel="stylesheet" href="gonio.css">
+<script src="theme.js"></script>
+<script src="icons.js"></script>
+</head>
+<body>
+<div id="gapp">
+  <header class="g-head">
+    <a class="btn sm g-home" href="planner.html#courses">‹ Vakken</a>
+    <button class="btn sm primary g-back" type="button" data-act="back">‹ Terug naar je oefening</button>
+    <div class="grow">
+      <h1>Goniometrische cirkel</h1>
+      <p class="lead">Leer vijf hoeken met het vierkantsworteltrucje en leid al de rest af: kwadrant → referentiehoek → worteltabel → teken.</p>
+    </div>
+  </header>
+
+  <nav class="g-nav" aria-label="Onderdelen">
+    <a href="#cirkel">Cirkel</a><a href="#trucje">Worteltrucje</a><a href="#kwadranten">Kwadranten</a><a href="#tabel">Tabel 0°–360°</a>
+    <a href="#referentie">Referentiehoek</a><a href="#voorbeeld">Voorbeeld 135°</a><a href="#pool">Poolcoördinaten</a><a href="#oefenen">Oefenen</a><a href="#fiche">Examenfiche</a>
+  </nav>
+
+  <!-- 1. de grote cirkel -->
+  <section class="g-sec" id="cirkel" aria-labelledby="h-cirkel">
+    <h2 id="h-cirkel">De goniometrische cirkel (straal 1)</h2>
+    <p class="sub">Elk punt op de cirkel is <span class="gm">P = (<span class="c-cos">cos α</span>, <span class="c-sin">sin α</span>)</span>: de <b class="c-cos">x-coördinaat is de cosinus</b>, de <b class="c-sin">y-coördinaat is de sinus</b>. Op de assen staan de wortelwaarden op hun echte plaats. Klik een punt, kies een hoek of sleep de schuifregelaar.</p>
+    <div class="g-tools">
+      <div class="g-slider"><label for="g-range"><b>Hoek α</b></label><input id="g-range" type="range" min="0" max="360" step="1" value="135" aria-describedby="g-range-h"><output id="g-range-out" for="g-range">135°</output></div>
+      <div class="g-btns">
+        <button class="btn sm" type="button" data-act="zoom-out" aria-label="Uitzoomen">−</button>
+        <button class="btn sm" type="button" data-act="zoom-in" aria-label="Inzoomen">+</button>
+        <button class="btn sm" type="button" data-act="fullscreen">⛶ Volledig scherm</button>
+      </div>
+    </div>
+    <p id="g-range-h" class="sr">Pijltjestoetsen: 1 graad. Page Up en Page Down: 15 graden.</p>
+    <div class="g-angles" id="g-angles" role="group" aria-label="Standaardhoeken"></div>
+    <div class="g-stage" id="g-stage">
+      <div class="g-fsbar"><button class="btn sm" type="button" data-act="zoom-out" aria-label="Uitzoomen">−</button><button class="btn sm" type="button" data-act="zoom-in" aria-label="Inzoomen">+</button><button class="btn sm primary" type="button" data-act="fullscreen">Sluit volledig scherm</button></div>
+      <div>
+        <div class="g-scroll" id="g-scroll"><div class="g-svgwrap" id="g-svgwrap"></div></div>
+        <p class="g-hint">Op een gsm: schuif opzij of zoom in met twee vingers of met + en −. Klik op de cirkel om een willekeurige hoek te kiezen.</p>
+      </div>
+      <aside class="g-info" id="g-info" aria-live="polite" aria-atomic="true"></aside>
+    </div>
+    <details class="g-panel g-det" id="geheugen">
+      <summary>🧠 Geheugentraining: labels verbergen en zelf invullen</summary>
+      <p class="small muted">Verberg wat je zelf wilt kunnen reconstrueren. Verborgen waarden in het paneel worden wazig; ga erover om te spieken.</p>
+      <div class="g-checks" id="g-hide"></div>
+      <div class="g-btns">
+        <button class="btn sm" type="button" data-act="show-all">👁 Alle labels opnieuw tonen</button>
+        <button class="btn sm" type="button" data-act="hide-all">Alles verbergen</button>
+        <button class="btn sm primary" type="button" data-act="fill-mode" aria-pressed="false">✏️ Invulmodus: vul de lege labels zelf in</button>
+        <span class="g-score" id="g-fill-score"></span>
+      </div>
+    </details>
+  </section>
+
+  <!-- 2. het vierkantsworteltrucje -->
+  <section class="g-sec" id="trucje" aria-labelledby="h-trucje">
+    <h2 id="h-trucje">Het vierkantsworteltrucje — leer deze vijf standaardhoeken vanbuiten</h2>
+    <p class="sub">Je leert niet zeventien waarden vanbuiten, maar één patroon: het getal onder de wortel telt van 0 tot 4, de noemer is altijd 2.</p>
+    <div id="g-roottable"></div>
+    <div class="g-trick" id="g-chains" style="margin-top:18px"></div>
+    <h3>Tangens: sinus gedeeld door cosinus</h3>
+    <p class="g-big gm" style="margin:6px 0"><span class="g-boxed c-tan">tan α = <span class="gm-frac"><span class="gm-n">sin α</span><span class="gm-d">cos α</span></span></span></p>
+    <p>Tangens hoef je niet apart vanbuiten te leren: deel de sinus door de cosinus. De noemers 2 vallen altijd weg.</p>
+    <div class="g-tanlist" id="g-tanlist" style="margin-top:10px"></div>
+    <h3 id="vereenvoudigd">Dezelfde tabel, vereenvoudigd (voor oefeningen)</h3>
+    <div id="g-simpletable"></div>
+    <div class="g-note" style="margin-top:12px"><b class="k">Twee tabellen, dezelfde getallen</b>De eerste tabel is om te onthouden (het patroon 0, 1, 2, 3, 4 onder de wortel). De tweede is om snel te rekenen: <span class="gm" id="g-eqs"></span>.</div>
+  </section>
+
+  <!-- 3. kwadranten -->
+  <section class="g-sec" id="kwadranten" aria-labelledby="h-kwadranten">
+    <h2 id="h-kwadranten">De vier kwadranten: welk teken?</h2>
+    <p class="sub">De worteltabel geeft altijd positieve waarden. Het kwadrant bepaalt daarna het teken.</p>
+    <div class="g-quad">
+      <div id="g-quadsvg"></div>
+      <div class="stack">
+        <p class="g-mnem" aria-label="Geheugentrucje: Alles, Sinus, Tangens, Cosinus"><span><u>A</u>lles</span> – <span><u>S</u>inus</span> – <span><u>T</u>angens</span> – <span><u>C</u>osinus</span></p>
+        <p class="small muted" style="text-align:center">Kwadrant I, II, III, IV: wie is daar positief?</p>
+        <div class="g-tablewrap"><table class="gt" id="g-quadtable"><caption class="sr">Tekens per kwadrant</caption></table></div>
+      </div>
+    </div>
+    <h3>Waarom is dat zo?</h3>
+    <div class="g-grid2">
+      <div class="g-note"><b class="k c-cos">Cosinus = horizontale coördinaat x</b>Rechts van de y-as is x positief (+), links is x negatief (−). Dus cos is + in I en IV, − in II en III.</div>
+      <div class="g-note"><b class="k c-sin">Sinus = verticale coördinaat y</b>Boven de x-as is y positief (+), onder de x-as negatief (−). Dus sin is + in I en II, − in III en IV.</div>
+      <div class="g-note"><b class="k c-tan">Tangens = sinus ÷ cosinus</b>Twee gelijke tekens geven + (I: + ÷ +, III: − ÷ −). Twee verschillende tekens geven − (II: + ÷ −, IV: − ÷ +).</div>
+      <div class="g-note"><b class="k">Op de assen</b>Bij 0°, 90°, 180° en 270° ligt het punt op een as. Dan is sin of cos gelijk aan 0. Lees de waarde rechtstreeks af: bijvoorbeeld 180° geeft (−1, 0).</div>
+    </div>
+  </section>
+
+  <!-- 4. volledige tabel -->
+  <section class="g-sec" id="tabel" aria-labelledby="h-tabel">
+    <h2 id="h-tabel">De volledige tabel van 0° tot 360°</h2>
+    <p class="sub">Per kwadrant gegroepeerd. Klik een rij om die hoek op de cirkel te tonen. De exacte waarden staan standaard; decimalen zijn alleen een extra.</p>
+    <div class="g-btns" style="margin-bottom:10px"><div class="g-seg" role="group" aria-label="Weergave" id="g-mode">
+      <button type="button" data-mode="root" aria-pressed="true">√k/2 wortelnotatie</button><button type="button" data-mode="simple" aria-pressed="false">Vereenvoudigd exact</button><button type="button" data-mode="dec" aria-pressed="false">Decimaal</button>
+    </div></div>
+    <div class="g-tablewrap"><table class="gt" id="g-fulltable"><caption class="sr">Sinus, cosinus en tangens van alle standaardhoeken</caption></table></div>
+  </section>
+
+  <!-- 5. referentiehoek -->
+  <section class="g-sec" id="referentie" aria-labelledby="h-referentie">
+    <h2 id="h-referentie">De referentiehoek: van vijf hoeken naar alle hoeken</h2>
+    <p class="sub">De referentiehoek is de scherpe hoek tussen de straal en de <b>x-as</b>. Die ligt altijd tussen 0° en 90°, dus staat hij in de worteltabel.</p>
+    <div class="g-grid2">
+      <div class="stack">
+        <div class="g-tablewrap"><table class="gt" id="g-reftable"><caption class="sr">Referentiehoek per kwadrant</caption></table></div>
+        <div class="g-note ref"><b class="k c-ref">Altijd in deze volgorde</b>1. Haal de <b>positieve</b> basiswaarden van de referentiehoek uit de worteltabel.<br>2. Pas <b>daarna</b> het teken van het kwadrant toe (Alles – Sinus – Tangens – Cosinus).</div>
+      </div>
+      <div class="stack">
+        <div id="g-refsvg"></div>
+        <p id="g-reftxt" class="g-big gm" style="text-align:center;font-size:1.3rem"></p>
+        <div class="g-btns" style="justify-content:center" id="g-refbtns"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. uitgewerkt voorbeeld -->
+  <section class="g-sec" id="voorbeeld" aria-labelledby="h-voorbeeld">
+    <h2 id="h-voorbeeld">Volledig uitgewerkt voorbeeld: α = 135°</h2>
+    <p class="g-big gm">Gegeven: α = 135° = <span class="gm-frac"><span class="gm-n">3π</span><span class="gm-d">4</span></span></p>
+    <div class="g-grid2" style="margin-top:10px">
+      <div><ol class="g-steps" id="g-ex135"></ol><div class="g-btns" style="margin-top:10px"><button class="btn sm" type="button" data-act="open-steps" data-target="g-ex135">Alle stappen openklappen</button></div></div>
+      <div class="stack"><div id="g-ex135svg"></div><div id="g-ex135ans" style="text-align:center"></div><div style="text-align:center"><button class="btn sm primary" type="button" data-go="135">Bekijk 135° op de grote cirkel ↑</button></div></div>
+    </div>
+  </section>
+
+  <!-- 7. poolcoördinaten -->
+  <section class="g-sec" id="pool" aria-labelledby="h-pool">
+    <h2 id="h-pool">Poolcoördinaten en cartesische coördinaten</h2>
+    <p class="sub">Een punt kan je geven als (r, φ): afstand tot O en hoek met de positieve x-as. Dezelfde cirkel, maar met straal r in plaats van 1.</p>
+    <h3>Van poolcoördinaten naar cartesische coördinaten</h3>
+    <div class="g-formula"><span class="g-boxed c-cos">x = r · cos φ</span><span class="g-boxed c-sin">y = r · sin φ</span></div>
+    <p style="margin-top:8px">De <b class="c-cos">cosinus bepaalt de horizontale component</b>, de <b class="c-sin">sinus de verticale component</b>. Je vergroot het punt van de eenheidscirkel gewoon met factor r.</p>
+    <div class="g-pol" style="margin-top:12px">
+      <div class="stack"><div id="g-polsvg"></div>
+        <div class="g-form" style="grid-template-columns:1fr 1fr">
+          <label class="g-field"><span>Straal r</span><select id="g-pol-r"></select></label>
+          <label class="g-field"><span>Hoek φ</span><select id="g-pol-a"></select></label>
+        </div>
+      </div>
+      <div class="stack" id="g-polcalc"></div>
+    </div>
+    <h3>Voorbeeldoefening</h3>
+    <div id="g-polex"></div>
+    <h3>Van cartesische coördinaten naar poolcoördinaten</h3>
+    <div class="g-formula"><span class="g-boxed">r = <span class="gm-sqrt"><span class="gm-rs">√</span><span class="gm-ra">x² + y²</span></span></span><span class="g-boxed c-tan">tan φ = <span class="gm-frac"><span class="gm-n">y</span><span class="gm-d">x</span></span>&ensp;<span style="font-size:.6em">(als x ≠ 0)</span></span></div>
+    <div class="g-grid2" style="margin-top:12px">
+      <div class="g-note"><b class="k">tan φ alleen is niet genoeg</b>(1, 1) en (−1, −1) geven allebei <span class="gm">tan φ = 1</span>, maar de eerste ligt in kwadrant I (45°) en de tweede in kwadrant III (225°). Kijk daarom altijd naar het <b>teken van x en y</b> om het kwadrant te kiezen, en neem dan de hoek in dat kwadrant met de juiste referentiehoek.</div>
+      <div class="g-note"><b class="k">Op de assen en in de oorsprong</b>x = 0: tan φ bestaat niet. Dan is φ = 90° als y &gt; 0 en φ = 270° als y &lt; 0. y = 0: φ = 0° als x &gt; 0 en φ = 180° als x &lt; 0. In de oorsprong (0, 0) is r = 0 en is de hoek <b>niet uniek bepaald</b>: elke φ past.</div>
+    </div>
+    <h3>Zelf omzetten</h3>
+    <div class="g-form" style="max-width:560px">
+      <label class="g-field"><span>x =</span><input id="g-cp-x" class="g-in" value="-1" inputmode="text" autocomplete="off" spellcheck="false"></label>
+      <label class="g-field"><span>y =</span><input id="g-cp-y" class="g-in" value="1" inputmode="text" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <p class="small muted">Typ bijvoorbeeld -1, √3, 2√3, -√2/2 of sqrt(3).</p>
+    <div id="g-cpout" class="g-res" style="margin-top:8px" aria-live="polite"></div>
+    <h3>Beide richtingen naast elkaar</h3>
+    <div class="g-tablewrap"><table class="gt" id="g-poltable"><caption class="sr">Vergelijking van de twee omzettingsrichtingen</caption></table></div>
+  </section>
+
+  <!-- 8. oefenen -->
+  <section class="g-sec" id="oefenen" aria-labelledby="h-oefenen">
+    <h2 id="h-oefenen">Oefenen</h2>
+    <p class="sub">Gelijkwaardige schrijfwijzen zijn juist: √1/2 = 1/2, √4/2 = 1, 1/√3 = √3/3. Typ √ of sqrt, π of pi. Niet gedefinieerd: typ <i>ng</i> of <i>niet gedefinieerd</i>.</p>
+    <div class="g-tabs" role="tablist" aria-label="Oefenmodi" id="g-tabs"></div>
+    <div id="g-panes"></div>
+  </section>
+
+  <!-- 9. examenfiche -->
+  <section class="g-sec g-fiche" id="fiche" aria-labelledby="h-fiche">
+    <div class="row between"><h2 id="h-fiche">Examenfiche goniometrie</h2><button class="btn sm no-print" type="button" data-act="print">🖨 Druk deze fiche af</button></div>
+    <div class="g-tablewrap" style="margin-top:12px"><table class="gt" id="g-fichetable"><caption class="sr">Wat moet ik onthouden</caption></table></div>
+    <h3>De vijf waarden</h3>
+    <div id="g-fichetrick"></div>
+    <h3>De grondformule</h3>
+    <div class="g-pyth"><div id="g-pythsvg"></div>
+      <div class="stack"><p class="g-big gm"><span class="g-boxed">sin²α + cos²α = 1</span></p>
+        <p>Het punt P = (cos α, sin α) ligt op de eenheidscirkel. De <b class="c-cos">horizontale zijde cos α</b>, de <b class="c-sin">verticale zijde sin α</b> en de straal 1 vormen een rechthoekige driehoek. Pythagoras: <span class="gm">(cos α)² + (sin α)² = 1²</span>.</p>
+        <p>Controle met het trucje: <span class="gm" id="g-pythcheck"></span>. Bij elke standaardhoek tellen de getallen onder de wortel op tot 4.</p></div>
+    </div>
+  </section>
+</div>
+<dialog class="g-dlg" id="g-dlg"></dialog>
+<script src="gonio-data.js"></script>
+<script src="gonio.js"></script>
+<script src="navbar.js"></script>
+</body>
+</html>
