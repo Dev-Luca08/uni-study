@@ -286,13 +286,14 @@
   function tanList() {
     var f = M.frac, sq = M.sqrt, r = function (k) { return f(sq(k), '2'); };
     var L = [
-      ['0', 'tan 0° = ' + f(r(0), r(4)) + ' = ' + f('0', '2') + ' = 0'],
-      ['30', 'tan 30° = ' + f(r(1), r(3)) + ' = ' + f('1', sq(3)) + ' = ' + f(sq(3), '3')],
-      ['45', 'tan 45° = ' + f(r(2), r(2)) + ' = 1'],
-      ['60', 'tan 60° = ' + f(r(3), r(1)) + ' = ' + sq(3)],
-      ['90', 'tan 90° = ' + f(r(4), r(0)) + ' = ' + f('1', '0')]
+      // every line takes the same steps: the 2's cancel → √a/√b → work out the roots
+      ['0', 'tan 0° = ' + f(r(0), r(4)) + ' = ' + f(sq(0), sq(4)) + ' = ' + f('0', '2') + ' = 0'],
+      ['30', 'tan 30° = ' + f(r(1), r(3)) + ' = ' + f(sq(1), sq(3)) + ' = ' + f('1', sq(3)) + ' = ' + f(sq(3), '3')],
+      ['45', 'tan 45° = ' + f(r(2), r(2)) + ' = ' + f(sq(2), sq(2)) + ' = 1'],
+      ['60', 'tan 60° = ' + f(r(3), r(1)) + ' = ' + f(sq(3), sq(1)) + ' = ' + f(sq(3), '1') + ' = ' + sq(3)],
+      ['90', 'tan 90° = ' + f(r(4), r(0)) + ' = ' + f(sq(4), sq(0)) + ' = ' + f('2', '0')]
     ];
-    return L.map(function (l) { return '<div data-ref="' + l[0] + '">' + gm(l[1]) + (l[0] === '90' ? '&ensp;<b>niet gedefinieerd</b>: delen door nul is onmogelijk.' : '') + '</div>'; }).join('') +
+    return L.map(function (l) { return '<div data-ref="' + l[0] + '">' + gm(l[1]) + (l[0] === '90' ? '<p class="g-undef"><b>Niet gedefinieerd</b>: delen door nul is onmogelijk.</p>' : '') + '</div>'; }).join('') +
       '<p class="small muted">Bij 30° vermenigvuldig je teller en noemer met √3: ' + gm(f('1', sq(3)) + ' = ' + f('1·' + sq(3), sq(3) + '·' + sq(3)) + ' = ' + f(sq(3), '3')) + '.</p>';
   }
   function fullTable() {
