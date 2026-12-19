@@ -200,7 +200,9 @@
 
   var MATEX = [
     [/hessiaan/, 'f(x,y) = x²y + y³<br>f″<sub>xx</sub> = 2y<br>f″<sub>xy</sub> en f″<sub>yx</sub> = 2x<br>f″<sub>yy</sub> = 6y<br>⇒ Hf = (2y 2x ; 2x 6y)'],
-    [/determinant.*3/, 'A = (1 2 0 ; 0 1 3 ; 2 0 1)<br>|A| = 1·1·1 + 2·3·2 + 0·0·0 − 0·1·2 − 1·3·0 − 2·0·1 = 13'],
+    // a card that teaches Sarrus (course theory) keeps its Sarrus example; every other 3×3 example uses Laplace along the first row
+    [/sarrus/, 'A = (1 2 0 ; 0 1 3 ; 2 0 1)<br>|A| = 1·1·1 + 2·3·2 + 0·0·0 − 0·1·2 − 1·3·0 − 2·0·1 = 13'],
+    [/determinant.*3/, 'A = (1 2 0 ; 0 1 3 ; 2 0 1)<br><span class="lx">|A| = 1·(−1)<sup>1+1</sup>·|1 3 ; 0 1| + 2·(−1)<sup>1+2</sup>·|0 3 ; 2 1| + 0·(−1)<sup>1+3</sup>·|0 1 ; 2 0|</span>= 1·(1 − 0) − 2·(0 − 6) + 0·(0 − 2)<br>= 1 + 12 + 0 = 13'],
     [/determinant/, 'A = (3 1 ; 4 2)<br>|A| = 3·2 − 1·4 = 2'],
     [/product|matrixproduct/, '(1 2 ; 3 4)·(5 6 ; 7 8) = (19 22 ; 43 50)<br>c<sub>11</sub> = 1·5 + 2·7 = 19<br>Andersom: (5 6 ; 7 8)·(1 2 ; 3 4) = (23 34 ; 31 46) ≠ AB'],
     [/symmetris/, 'A = (1 2 ; 2 5) ⇒ A\' = (1 2 ; 2 5) = A<br>(1 4 0 ; 4 2 7 ; 0 7 3) is ook symmetrisch'],
@@ -577,9 +579,10 @@
       for (var i = 0; i < man.packs.length; i++) {
         var m = man.packs[i];
         var have = packs.filter(function (x) { return x.bid === m.bid; })[0] || packs.filter(function (x) { return !x.bid && x.kind === m.kind && nrm(x.name) === nrm(m.name) && nrm(x.course) === nrm(c.name); })[0];
-        if (have && have.bid && have.ver === man.version && nrm(have.course) === nrm(c.name)) continue;
+        var ver = m.ver || man.version; // a pack can carry its own version, so one changed pack reloads without re-sorting the chapters
+        if (have && have.bid && have.ver === ver && nrm(have.course) === nrm(c.name)) continue;
         var d = await (await fetch('wiskunde/' + m.file, { cache: 'no-cache' })).json();
-        var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: man.version, name: d.name, kind: d.kind, label: d.label, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
+        var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: ver, name: d.name, kind: d.kind, label: d.label, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
         if (p.kind === 'fc') ensureChapters(p);
         await save(p); changed = true;
         // the same bundle downloaded twice (it was online twice): keep only the built-in one
@@ -715,7 +718,10 @@
     '.math{font-family:"STIX Two Text","Cambria Math","Cambria","Latin Modern Roman","Times New Roman",serif;font-size:1.08em;letter-spacing:.005em}' +
     '.math sub,.math sup{font-size:.68em;line-height:0}.math sup{vertical-align:.55em}.math sub{vertical-align:-.3em}' +
     '.mop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1}.mop .msym{font-size:1.55em;line-height:1}.mop.lim .msym{font-size:1em;font-style:normal}' +
-    '.mop .mup,.mop .mlo{font-size:.62em;line-height:1.15;white-space:nowrap}.up-q .math{font-size:1.06em}.up-steps .math{display:inline}';
+    '.mop .mup,.mop .mlo{font-size:.62em;line-height:1.15;white-space:nowrap}.up-q .math{font-size:1.06em}.up-steps .math{display:inline}' +
+    // Laplace: the full expansion stays one line and scrolls sideways on a phone (.lx); .vm = determinant bars from imported bundles
+    '.up-steps li>div{min-width:0;flex:1}.lx{display:block;width:0;min-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;overflow-wrap:normal;padding:4px 0 8px;-webkit-overflow-scrolling:touch}' +
+    '.vm{display:inline-grid;vertical-align:middle;column-gap:.75em;padding:1px .45em;margin:0 .2em;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;line-height:1.3;text-align:center;white-space:nowrap}.vm.c2{grid-template-columns:repeat(2,auto)}.vm.c3{grid-template-columns:repeat(3,auto)}';
   css.textContent += '.msq{white-space:nowrap}.msq>span{border-top:.07em solid currentColor;padding:0 .06em;margin-left:.02em}' +
     '.up-gonio{display:flex;flex-wrap:wrap;gap:6px}.up-gonio .btn{white-space:normal}' +
     '#gonio-ov{position:fixed;inset:0;z-index:95;background:var(--bg,#f6f6f8);display:grid;grid-template-rows:auto 1fr}#gonio-ov[hidden]{display:none}' +

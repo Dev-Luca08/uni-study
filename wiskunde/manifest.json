@@ -161,6 +161,7 @@
    "file": "wis-oef-h9.json",
    "name": "Oefeningen H9 Wiskunde TEW",
    "kind": "oef",
+   "ver": "2026-12-18-laplace",
    "n": 35
   },
   {
