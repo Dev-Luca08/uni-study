@@ -36,7 +36,7 @@ body.embed .g-home { display: none; }
 .g-sec > .sub { color: var(--muted); margin: 0 0 16px; max-width: 75ch; }
 .g-sec h3 { margin: 18px 0 8px; }
 .g-sec p + p { margin-top: 8px; }
-.g-grid2 { display: grid; gap: 18px; grid-template-columns: 1fr; }
+.g-grid2 { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .g-grid2 { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- maths in HTML: real fractions and roots ---------- */
@@ -72,7 +72,7 @@ body.embed .g-home { display: none; }
 .g-angles button[aria-pressed="true"] small { color: inherit; }
 .g-angles .qsep { width: 1px; background: var(--line); margin: 2px 2px; }
 
-.g-stage { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+.g-stage { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1040px) { .g-stage { grid-template-columns: minmax(0, 1fr) 360px; } }
 .g-scroll { overflow: auto; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; max-height: 92vh; }
 .g-svgwrap { width: calc(100% * var(--zoom, 1)); min-width: 700px; margin: 0 auto; }
@@ -156,7 +156,7 @@ details.g-det > summary::-webkit-details-marker { display: none; }
 .g-checks input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 /* fullscreen */
-.g-stage.fs-on { position: fixed; inset: 0; z-index: 200; background: var(--bg); padding: 12px; overflow: auto; grid-template-columns: 1fr; }
+.g-stage.fs-on { position: fixed; inset: 0; z-index: 200; background: var(--bg); padding: 12px; overflow: auto; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1040px) { .g-stage.fs-on { grid-template-columns: minmax(0, 1fr) 340px; } }
 .g-stage:fullscreen { background: var(--bg); padding: 12px; overflow: auto; }
 .g-stage.fs-on .g-scroll, .g-stage:fullscreen .g-scroll { max-height: calc(100vh - 24px); }
@@ -288,3 +288,5 @@ body.embed .g-toast { bottom: 20px; }
   .g-scroll { max-height: none; overflow: visible; border: 0; }
   .g-svgwrap { min-width: 0 !important; width: 100% !important; }
 }
+
+.g-tanlist .g-undef { margin: 4px 0 0; white-space: normal; font-size: 1rem; }
