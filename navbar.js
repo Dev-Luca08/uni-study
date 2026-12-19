@@ -1,7 +1,7 @@
 /* Uni Study — one bottom bar on every screen (made by Luca Cicarelli)
    Vandaag · Vakken · Flashcards · Chat · Vrienden, with red badges for new messages and friend requests. */
 (function () {
-  var page = /flashcards\.html/.test(location.pathname) ? 'cards' : 'plan';
+  var page = /flashcards\.html/.test(location.pathname) ? 'cards' : /goniometrie\.html/.test(location.pathname) ? 'gonio' : 'plan';
   var ITEMS = [
     ['today', 'planner.html#today', 'today', 'Vandaag'],
     ['courses', 'planner.html#courses', 'book', 'Vakken'],
@@ -22,6 +22,7 @@
     return '';
   }
   function current() {
+    if (page === 'gonio') return 'courses'; // theorie bij een vak
     if (page === 'plan') {
       var t = (g('view') && g('view').tab) || 'today';
       return t === 'courses' ? 'courses' : 'today';
