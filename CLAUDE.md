@@ -15,6 +15,10 @@ Statische site (GitHub Pages: https://dev-luca08.github.io/uni-study/) zonder bu
 - `(a b ; c d)` wordt een matrix, `|a b ; c d|` een determinant met strepen. Cellen scheid je met een spatie, rijen met ` ; `.
 - `<span class="lx">…</span>` houdt een lange formule op één regel. Op een smalle gsm scrolt die regel horizontaal.
 - Vermijd `"; "` in gewone tekst: dat wordt een nieuwe regel. `⇒` en `⇔` beginnen ook een nieuwe regel.
+- **LaTeX**: `\(…\)` binnen een zin en `$$…$$` als eigen regel worden met KaTeX getoond (echte breukstrepen, `\sqrt[3]{…}`, `\boxed{…}`). Gebruik dit voor nieuwe of herschreven uitwerkingen. In JSON wordt elke `\` een `\\`.
+- Gewone notatie wordt ook omgezet: `a^x`, `a^(…)` en `a^[…]` worden een exponent, `√(…)`, `∛(…)` en `∜(…)` krijgen een streep over de hele groep, en `100^x/4` wordt een breuk met `100^x` volledig in de teller.
+- Zet eerst de **algemene regel** (bv. \(\log_a(x) = y \iff x = a^y\)) als aparte stap en pas ze daarna toe op de oefening.
+- De klassen `mop` en `mfrac` zijn van KaTeX: de eigen versies heten `umop` en `ufrac`.
 
 ## Standaard: determinanten met de Laplace-ontwikkeling
 

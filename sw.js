@@ -1,9 +1,11 @@
 /* Uni Study ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â offline support (made by Luca Cicarelli) */
-const VERSION = 'uni-study-v41';
+const VERSION = 'uni-study-v42';
 const LOCAL = ['./', './index.html', './flashcards.html', './planner.html', './planner.css', './theme.js', './icons.js', './planner-core.js', './planner-plan.js', './planner-ui.js', './planner-extra.js', './planner-simple.js', './navbar.js', './study-packs.js', './course-pdf.js', './goniometrie.html', './gonio.css', './gonio.js', './gonio-data.js', './goniocirkel.png', './goniokwadrant.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const REMOTE = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js',
