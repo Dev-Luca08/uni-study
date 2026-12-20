@@ -136,7 +136,7 @@ function renderToday() {
     <section class="section">
       <div class="section-head"><h2>Vandaag te doen</h2>
         <div class="seg" role="group" aria-label="Weergave">${[['list', '☰', 'Lijst'], ['cards', '▦', 'Kaartjes'], ['timeline', '🕘', 'Tijdlijn']].map(([k, i, l]) => `<button class="${L === k ? 'on' : ''}" data-act="layout" data-v="${k}" aria-label="${l}" title="${l}">${i}</button>`).join('')}</div></div>
-      ${items.some(i => STUDY_TYPES.includes(i.type) && !itemDone(i)) ? `<button class="btn primary block study-start" data-act="study-go">${icon('play')} Begin met studeren</button>` : ''}
+      ${items.some(i => STUDY_TYPES.includes(i.type) && !itemDone(i)) ? `<button class="btn primary block study-start" data-act="study-go">${icon('play')} Begin met studeren</button>` : items.some(i => STUDY_TYPES.includes(i.type)) && extraItem('') ? `<button class="btn primary block study-start" data-act="study-extra">${icon('play')} Verder studeren</button>` : ''}
       ${tasksHtml(items)}
       <div class="add-row"><button class="btn" data-act="task-new">+ Eigen taak</button><button class="btn" data-act="tab" data-tab="timer">⏱ Timer starten</button></div>
     </section>
@@ -485,13 +485,15 @@ function courseCard(c) {
 // "Vandaag voor dit vak": how long and how much, with one button that starts the study screen for this course only
 function courseTodayHtml(c) {
   const T = todayKey(), all = sortItems(planDay(T).items.filter(i => i.course === c.id && STUDY_TYPES.includes(i.type)));
-  if (!all.length) return '';
+  const more = all.every(itemDone) ? extraItem(c.id) : null, mch = more ? getChapter(more.chapter) : null;
+  const moreBtn = more ? `<div class="ct-more"><p class="muted small">Nog zin? Ga verder met <b>${mch ? esc(mch.title) : ''}</b>: ${rangeText(more.unit, more.from, more.to)} (${more.units} ${unitShort(more.unit)}). Wat je extra doet, maakt de komende dagen lichter.</p><button class="btn primary ct-go" data-act="study-extra" data-id="${c.id}" data-ch="${more.chapter}">${icon('play')} Verder studeren</button></div>` : '';
+  if (!all.length) return more ? `<section class="card section course-today" style="${cc(c)}"><div class="ct-head"><div class="grow"><p class="ct-k">Vandaag voor ${esc(c.name)}</p><p class="ct-big">Niets gepland vandaag</p></div></div>${moreBtn}</section>` : '';
   const open = all.filter(i => !itemDone(i)), mins = sum(open, i => i.min);
   const rows = all.map(i => { const t = itemText(i), d = itemDone(i); return `<li class="${d ? 'done' : ''}"><span class="ct-dot">${d ? '✓' : ''}</span><span class="grow"><b>${t.title}</b><small>${t.meta}</small></span><span class="num muted">±${fmtMin(i.min)}</span></li>`; }).join('');
   return `<section class="card section course-today" style="${cc(c)}">
       <div class="ct-head"><div class="grow"><p class="ct-k">Vandaag voor ${esc(c.name)}</p><p class="ct-big">${open.length ? `±${fmtMin(mins)}` : 'Klaar voor vandaag 🎉'}</p><p class="muted small">${open.length ? `${plural(open.length, 'taak', 'taken')} te gaan · ${all.length - open.length}/${all.length} klaar` : `${all.length}/${all.length} taken gedaan`}</p></div>
         ${open.length ? `<button class="btn primary ct-go" data-act="study-course" data-id="${c.id}">${icon('play')} Start studeren</button>` : ''}</div>
-      <ol class="ct-list">${rows}</ol>
+      <ol class="ct-list">${rows}</ol>${moreBtn}
     </section>`;
 }
 

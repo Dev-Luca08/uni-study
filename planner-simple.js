@@ -33,7 +33,9 @@ function renderToday() {
         <p class="small" style="text-align:center;margin:0"><button class="link-btn" data-act="quick">Weinig tijd?</button> · <button class="link-btn" data-act="item-menu" data-key="${esc(next.key)}">Andere opties</button></p>
       </section>`;
   } else if (items.length) {
-    hero = `<section class="now"><span class="k">Vandaag</span><h2>Alles gedaan voor vandaag</h2><p class="muted">Goed bezig. Morgen staat het volgende stuk klaar.</p></section>`;
+    const more = extraItem(focusOn ? focus.id : ''), mc = more ? getCourse(more.course) : null, mch = more ? getChapter(more.chapter) : null;
+    hero = `<section class="now"${mc ? ` style="${cc(mc)}"` : ''}><span class="k">Vandaag</span><h2>Alles gedaan voor vandaag</h2><p class="muted">${more ? `Goed bezig! Nog zin om verder te doen? Volgende: <b>${mc ? esc(mc.name) + ' · ' : ''}${mch ? esc(mch.title) : ''}</b>, ${rangeText(more.unit, more.from, more.to)}. Wat je nu extra doet, maakt de komende dagen lichter.` : 'Goed bezig. Morgen staat het volgende stuk klaar.'}</p>
+        ${more ? `<button class="btn primary block" data-act="study-extra" data-id="${more.course}" data-ch="${more.chapter}">${icon('play')} Verder studeren</button>` : ''}</section>`;
   } else {
     hero = `<section class="now"><span class="k">Vandaag</span><h2>${capOf(T) === 0 ? 'Vrije dag' : 'Niets gepland vandaag'}</h2><p class="muted">${capOf(T) === 0 ? 'Rust hoort er ook bij.' : 'Voeg een vak of hoofdstuk toe, dan maak ik je planning.'}</p></section>`;
   }
