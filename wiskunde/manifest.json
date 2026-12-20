@@ -133,7 +133,8 @@
    "file": "wis-oef.json",
    "name": "Oefenbundel Wiskunde TEW",
    "kind": "oef",
-   "n": 264
+   "n": 264,
+   "ver": "2026-12-20-notatie"
   },
   {
    "bid": "wis-fc-h9",

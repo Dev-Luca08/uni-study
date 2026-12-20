@@ -87,20 +87,70 @@
     }
     return out;
   }
+  // plain notation → real notation: a^x, a^(…), a^[…] become superscripts; √(…) and ∛(…) get a bar over the whole group
+  function carets(h) {
+    var out = '', i = 0;
+    function group(j, o) { var c = o === '(' ? ')' : ']', d = 0; for (var k = j; k < h.length; k++) { var ch = h.charAt(k); if (ch === '<') { var e = h.indexOf('>', k); if (e < 0) return -1; k = e; continue; } if (ch === o) d++; else if (ch === c) { d--; if (d === 0) return k; } } return -1; }
+    while (i < h.length) {
+      var ch = h.charAt(i);
+      if (ch === '<') { var e = h.indexOf('>', i); if (e < 0) { out += h.slice(i); break; } out += h.slice(i, e + 1); i = e + 1; continue; }
+      if (ch === '^' && i > 0) {
+        var nx = h.charAt(i + 1);
+        if (nx === '(' || nx === '[') { var j = group(i + 1, nx); if (j > 0) { out += '<sup>' + carets(h.slice(i + 2, j)) + '</sup>'; i = j + 1; continue; } }
+        var m = /^[−\-]?[A-Za-z0-9α-ωπ]+/.exec(h.slice(i + 1));
+        if (m) { out += '<sup>' + m[0] + '</sup>'; i += 1 + m[0].length; continue; }
+      }
+      if ((ch === '√' || ch === '∛' || ch === '∜') && h.charAt(i + 1) === '(') {
+        var k2 = group(i + 1, '('); if (k2 > 0) {
+          out += '<span class="msq">' + (ch === '∛' ? '<sup class="mri">3</sup>' : ch === '∜' ? '<sup class="mri">4</sup>' : '') + '√<span>' + carets(h.slice(i + 2, k2)) + '</span></span>'; i = k2 + 1; continue;
+        }
+      }
+      out += ch; i++;
+    }
+    return out;
+  }
+  // LaTeX: \(…\) inline and $$…$$ as its own line, rendered with KaTeX (loaded when the first formula shows up)
+  var KX = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/', kxWait = null;
+  function kx() {
+    if (window.katex) return Promise.resolve();
+    if (!kxWait) kxWait = new Promise(function (res, rej) {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KX + 'katex.min.css'; document.head.appendChild(l);
+      var sc = document.createElement('script'); sc.src = KX + 'katex.min.js'; sc.onload = res; sc.onerror = function () { kxWait = null; rej(); }; document.head.appendChild(sc);
+    });
+    return kxWait;
+  }
+  var texQueued = false;
+  function texRender() {
+    texQueued = false;
+    var els = document.querySelectorAll('.tex:not([data-ok])'); if (!els.length) return;
+    kx().then(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tex:not([data-ok])'), function (el) {
+        el.setAttribute('data-ok', '1');
+        try { window.katex.render(el.getAttribute('data-tex'), el, { displayMode: el.classList.contains('texd'), throwOnError: false, strict: 'ignore' }); } catch (e) { /* the raw formula stays readable */ }
+      });
+    }).catch(function () {});
+  }
+  new MutationObserver(function () { if (!texQueued) { texQueued = true; requestAnimationFrame(texRender); } }).observe(document.documentElement, { childList: true, subtree: true });
   function mathify(html) {
+    var TEX = [];
+    html = String(html || '').replace(/\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)/g, function (all, d, n) { TEX.push([d != null ? d : n, d != null]); return '\u0005' + (TEX.length - 1) + '\u0005'; });
+    var h0 = mathifyPlain(html);
+    return TEX.length ? h0.replace(/\u0005(\d+)\u0005/g, function (all, n) { var t = TEX[+n]; return '<span class="tex' + (t[1] ? ' texd' : '') + '" data-tex="' + escH(t[0]) + '">' + escH(t[0]) + '</span>'; }) : h0;
+  }
+  function mathifyPlain(html) {
     // entities hold a ';' that would split rows: park them until the end
-    var h = mats(String(html || '').replace(/^\s*<b>\s*Antwoord\s*<\/b>\s*/i, '').replace(/&lt;/g, '\u0002').replace(/&gt;/g, '\u0003').replace(/&amp;/g, '\u0004'));
-    h = h.replace(/([ΣΠ∏∑])\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="mop"><span class="mup">$3</span><span class="msym">$1</span><span class="mlo">$2</span></span>');
-    h = h.replace(/([ΣΠ∏∑])\s*<sup>([\s\S]*?)<\/sup>\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="mop"><span class="mup">$2</span><span class="msym">$1</span><span class="mlo">$3</span></span>');
-    h = h.replace(/\blim\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="mop lim"><span class="msym">lim</span><span class="mlo">$1</span></span>');
-    h = h.replace(/∫\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="mop"><span class="mup">$2</span><span class="msym">∫</span><span class="mlo">$1</span></span>');
+    var h = mats(carets(String(html || '').replace(/^\s*<b>\s*Antwoord\s*<\/b>\s*/i, '').replace(/&lt;/g, '\u0002').replace(/&gt;/g, '\u0003').replace(/&amp;/g, '\u0004')));
+    h = h.replace(/([ΣΠ∏∑])\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="umop"><span class="mup">$3</span><span class="msym">$1</span><span class="mlo">$2</span></span>');
+    h = h.replace(/([ΣΠ∏∑])\s*<sup>([\s\S]*?)<\/sup>\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="umop"><span class="mup">$2</span><span class="msym">$1</span><span class="mlo">$3</span></span>');
+    h = h.replace(/\blim\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="umop lim"><span class="msym">lim</span><span class="mlo">$1</span></span>');
+    h = h.replace(/∫\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="umop"><span class="mup">$2</span><span class="msym">∫</span><span class="mlo">$1</span></span>');
     // real fractions: a/b, (..)/(..), [..]/h, df/dx (not for words like en/of)
     var opnd = '(\\[[^\\[\\]]{1,80}\\]|\\((?:[^()]|\\([^()]*\\)){1,80}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var tok = '(√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var frac = function (all, a, b) {
       if (/^[A-Za-z]{3,}$/.test(a) && /^[A-Za-z]{3,}$/.test(b)) return all;
       var strip = function (x) { return (/^\(.*\)$/.test(x) && x.indexOf(')') === x.length - 1) || /^\[.*\]$/.test(x) ? x.slice(1, -1) : x; };
-      return '<span class="mfrac"><span>' + strip(a) + '</span><span>' + strip(b) + '</span></span>';
+      return '<span class="ufrac"><span>' + strip(a) + '</span><span>' + strip(b) + '</span></span>';
     };
     h = h.replace(new RegExp(tok + '\\s{0,3}\\/\\s{0,3}' + tok, 'g'), frac); // simple ones first (also inside brackets)
     h = h.replace(new RegExp(opnd + '\\s{0,3}\\/\\s{0,3}' + opnd, 'g'), frac);
@@ -714,11 +764,11 @@
     '.up-link{display:flex;align-items:center;gap:8px;margin:6px 0 -2px}.up-link select{min-height:34px;padding:4px 8px;font-size:.85rem;flex:1}' +
     '#study .up-embed{max-height:52vh;overflow:auto;text-align:left;margin:10px auto 0;width:min(640px,100%);color:var(--ink,#111)}#study .up-embed details{margin-top:4px}#study .up-embed summary{list-style:none;cursor:pointer;display:inline-flex}' +
     '.meq{display:inline-block;padding-left:1.4em}.fc .up-res,.fc .pit{text-align:left}.up-res .math{line-height:2}' +
-    '.mfrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em;line-height:1.15}.mfrac>span:first-child{border-bottom:1px solid currentColor;padding:0 .15em}.mfrac>span{font-size:.92em;padding:0 .1em}' +
+    '.ufrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em;line-height:1.15}.ufrac>span:first-child{border-bottom:1px solid currentColor;padding:0 .15em}.ufrac>span{font-size:.92em;padding:0 .1em}' +
     '.math{font-family:"STIX Two Text","Cambria Math","Cambria","Latin Modern Roman","Times New Roman",serif;font-size:1.08em;letter-spacing:.005em}' +
     '.math sub,.math sup{font-size:.68em;line-height:0}.math sup{vertical-align:.55em}.math sub{vertical-align:-.3em}' +
-    '.mop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1}.mop .msym{font-size:1.55em;line-height:1}.mop.lim .msym{font-size:1em;font-style:normal}' +
-    '.mop .mup,.mop .mlo{font-size:.62em;line-height:1.15;white-space:nowrap}.up-q .math{font-size:1.06em}.up-steps .math{display:inline}' +
+    '.umop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1}.umop .msym{font-size:1.55em;line-height:1}.umop.lim .msym{font-size:1em;font-style:normal}' +
+    '.umop .mup,.umop .mlo{font-size:.62em;line-height:1.15;white-space:nowrap}.up-q .math{font-size:1.06em}.up-steps .math{display:inline}' +
     // Laplace: the full expansion stays one line and scrolls sideways on a phone (.lx); .vm = determinant bars from imported bundles
     '.up-steps li>div{min-width:0;flex:1}.lx{display:block;width:0;min-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;overflow-wrap:normal;padding:4px 0 8px;-webkit-overflow-scrolling:touch}' +
     '.vm{display:inline-grid;vertical-align:middle;column-gap:.75em;padding:1px .45em;margin:0 .2em;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;line-height:1.3;text-align:center;white-space:nowrap}.vm.c2{grid-template-columns:repeat(2,auto)}.vm.c3{grid-template-columns:repeat(3,auto)}';
@@ -729,6 +779,8 @@
     '#gonio-ov iframe{border:0;width:100%;height:100%;background:var(--bg,#f6f6f8)}';
   css.textContent += '.th-embed{display:grid;gap:12px}.th-k{margin:0;font-weight:800;font-size:.82rem;letter-spacing:.04em;color:var(--cc,var(--accent,#1F3FB5))}.th-card{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:16px;padding:14px 16px;display:grid;gap:8px;text-align:left}' +
     '.th-body p{margin:0 0 6px;line-height:1.55}.th-simple{font-weight:700}.th-form{padding:10px 12px;border-radius:12px;background:var(--bg,#f6f6f8);font-size:1.12rem;line-height:2;overflow-x:auto}.th-card .pit{margin:0;padding:8px 10px;border-radius:10px;background:var(--accent-soft,#e1e7fa);font-size:.95rem}';
+  css.textContent += '.tex{font-size:1.06em}.texd{display:block;margin:6px 0;overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}.texd .katex-display{margin:0}' +
+    '.mri{font-size:.55em;vertical-align:.95em;margin-right:-.32em;line-height:0}.msq>span sup{border:0}';
   document.head.appendChild(css);
   if (!document.querySelector('link[data-stix]')) { var lf = document.createElement('link'); lf.rel = 'stylesheet'; lf.dataset.stix = 1; lf.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(lf); }
 
