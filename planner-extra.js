@@ -575,7 +575,35 @@ CHANGE['share-exams'] = el => { cfg().shareExams = el.checked; touchSettings(); 
    and a clear STOP when the block (or the day) is done.
    ========================================================= */
 const STUDY_TYPES = ['study', 'prep', 'review', 'final'];
-const Study = { only: '', key: '', running: false, t0: 0, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '' };
+const Study = { only: '', key: '', running: false, t0: 0, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '', extra: null };
+// "Verder studeren": done with today but want more? Continue where you are in a chapter (e.g. 30 of 40 done → the last 10).
+// This is extra work outside today's plan; the coming days are planned from where you really are, so they get lighter.
+function extraItem(cid, prefCh) {
+  const T = todayKey(), cs = cid ? [getCourse(cid)].filter(Boolean) : sortItems(listCourses().map(c => ({ course: c.id, type: 'study' }))).map(x => getCourse(x.course));
+  for (const c of cs) {
+    const chs = chaptersOf(c.id), pref = prefCh && chs.find(ch => ch.id === prefCh);
+    for (const ch of (pref ? [pref] : []).concat(chs.filter(ch => ch !== pref))) {
+      if (ch.needSummary && !ch.summaryMade && (ch.srcPages || 0) > (ch.prepDone || 0)) {
+        const from = (ch.prepDone || 0) + 1, to = ch.srcPages, u = to - from + 1;
+        return { type: 'prep', course: c.id, chapter: ch.id, from, to, units: u, unit: 'p', min: u * prepMpu(c), key: `extra|prep|${ch.id}|${T}|${from}`, extra: true };
+      }
+      const tot = studyTotal(ch), done = ch.done || 0;
+      if (tot > done) {
+        const from = done + 1, to = tot, u = to - from + 1;
+        return { type: 'study', course: c.id, chapter: ch.id, from, to, units: u, unit: ch.unit || 'p', min: u * mpu(c, ch), key: `extra|study|${ch.id}|${T}|${from}`, extra: true };
+      }
+    }
+  }
+  return null;
+}
+const studyItem = () => Study.extra || findItem(Study.key);
+function startExtra(cid, prefCh) {
+  const x = extraItem(cid, prefCh);
+  if (!x) { toast(cid ? 'Alles van dit vak is al gestudeerd!' : 'Er is niets meer te studeren!'); return false; }
+  if (document.getElementById('study')) { Object.assign(Study, { key: x.key, extra: x, done: false, brk: null, mark: studyMs(), budget: 0, timeUp: false, felt: '' }); studyRun(true); drawStudy(); }
+  else startStudyMode('', x);
+  return true;
+}
 const studyQueue = () => sortItems(planDay(todayKey()).items.filter(i => STUDY_TYPES.includes(i.type) && !itemDone(i) && (!Study.only || i.course === Study.only)));
 const studyMs = () => Study.acc + (Study.running ? Date.now() - Study.t0 : 0);
 function studyRun(on) {
@@ -583,10 +611,10 @@ function studyRun(on) {
   if (on) Study.t0 = Date.now(); else Study.acc += Date.now() - Study.t0;
   Study.running = on;
 }
-function startStudyMode(key) {
-  const it = (key && findItem(key)) || studyQueue()[0];
-  if (!it || itemDone(it)) { toast('Alles voor vandaag is al gedaan!'); return; }
-  Object.assign(Study, { key: it.key, running: false, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '', budget: 0, timeUp: false, felt: '' });
+function startStudyMode(key, extra) {
+  const it = extra || (key && findItem(key)) || studyQueue()[0];
+  if (!it || itemDone(it)) { if (!extra && extraItem(Study.only)) { startStudyMode('', extraItem(Study.only)); return; } toast('Alles voor vandaag is al gedaan!'); return; }
+  Object.assign(Study, { key: it.key, extra: extra || null, running: false, acc: 0, mark: 0, brkAt: 0, brk: null, done: false, after: '', budget: 0, timeUp: false, felt: '' });
   studyRun(true);
   let d = document.getElementById('study'); if (!d) { d = document.createElement('div'); d.id = 'study'; document.body.appendChild(d); }
   document.body.classList.add('sheet-open');
@@ -602,7 +630,7 @@ function closeStudy() {
   try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* ignore */ }
   render();
   if (Study.after && getChapter(Study.after)) openSheet('summary-pages', { id: Study.after, fresh: true });
-  Study.key = ''; Study.after = ''; Study.only = '';
+  Study.key = ''; Study.after = ''; Study.only = ''; Study.extra = null;
 }
 function studyPace(it) {
   const ls = logsFor(it.key).filter(l => l.sm && l.day === todayKey() && l.units > 0);
@@ -611,12 +639,12 @@ function studyPace(it) {
 }
 function drawStudy() {
   const d = document.getElementById('study'); if (!d) return;
-  const it = findItem(Study.key), T = todayKey();
+  const it = studyItem(), T = todayKey();
   if (!it) { closeStudy(); return; }
   const c = getCourse(it.course), ch = getChapter(it.chapter), paged = it.type === 'study' || it.type === 'prep';
   const all = planDay(T).items.filter(i => STUDY_TYPES.includes(i.type) && (!Study.only || i.course === Study.only)), nDone = all.filter(itemDone).length;
   let emb = '';
-  const top = `<div class="s-top"><button class="icon-btn" data-act="study-close" aria-label="Sluiten">✕</button><div class="grow"><b>${c ? emo(c) + ' ' + esc(c.name) : 'Studeren'}</b><small>${ch ? esc(ch.title) : esc(itemText(it).title.replace(/<[^>]+>/g, ''))}</small></div><span class="tag acc">${nDone}/${all.length} vandaag</span></div>`;
+  const top = `<div class="s-top"><button class="icon-btn" data-act="study-close" aria-label="Sluiten">✕</button><div class="grow"><b>${c ? emo(c) + ' ' + esc(c.name) : 'Studeren'}</b><small>${ch ? esc(ch.title) : esc(itemText(it).title.replace(/<[^>]+>/g, ''))}</small></div><span class="tag acc">${it.extra ? 'Extra · bovenop je planning' : `${nDone}/${all.length} vandaag`}</span></div>`;
   let main;
   if (Study.brk) {
     const left = Study.brk.end - Date.now();
@@ -625,16 +653,18 @@ function drawStudy() {
       <div class="s-row"><button class="btn primary" data-act="study-resume">${icon('play')} Verder studeren</button><button class="btn" data-act="study-close">Stop voor nu</button></div>`;
   } else if (Study.done) {
     const next = studyQueue()[0], nt = next ? itemText(next) : null, nc = next ? getCourse(next.course) : null;
-    main = `<div class="s-main"><div class="s-stop">STOP!</div><h2>${Study.timeUp ? 'Je tijd is om' : next ? 'Dit stuk is klaar' : 'Je bent klaar voor vandaag'}</h2>
-      <p class="s-sub">${next ? `Goed gedaan. Volgende: <b>${nc ? esc(nc.name) + ' · ' : ''}${nt.title}</b> (±${fmtMin(next.min)})` : 'Alles wat vandaag gepland stond is gedaan. Leg je boeken weg, je hebt het verdiend.'}</p>
+    const more = next ? null : extraItem(Study.only || it.course, it.chapter) || (Study.only ? null : extraItem('', '')), mc = more ? getCourse(more.course) : null, mch = more ? getChapter(more.chapter) : null;
+    const decks = !next && c && window.Flash && Flash.courseDecks ? Flash.courseDecks(c).length : 0;
+    main = `<div class="s-main"><div class="s-stop">STOP!</div><h2>${Study.timeUp ? 'Je tijd is om' : next ? 'Dit stuk is klaar' : it.extra ? 'Extra stuk klaar' : 'Je bent klaar voor vandaag'}</h2>
+      <p class="s-sub">${next ? `Goed gedaan. Volgende: <b>${nc ? esc(nc.name) + ' · ' : ''}${nt.title}</b> (±${fmtMin(next.min)})` : `Alles wat vandaag gepland stond is gedaan.${more ? ` Nog zin? Ga verder met <b>${mc && mc.id !== it.course ? esc(mc.name) + ' · ' : ''}${mch ? esc(mch.title) : ''}</b>: ${rangeText(more.unit, more.from, more.to)} (${more.units} ${unitWord(more.unit, more.units)}). Wat je nu extra doet, maakt de komende dagen lichter.` : ' Leg je boeken weg, je hebt het verdiend.'}`}</p>
       <div class="s-facts"><div><b>${Timer.fmt(studyMs())}</b><small>gestudeerd</small></div><div><b>${nDone}/${all.length}</b><small>taken klaar</small></div><div><b>${Streak.current()}</b><small>dagen op rij</small></div></div>${studyExtras()}</div>
-      <div class="s-row">${next ? `<button class="btn primary" data-act="study-next">${icon('arrowr')} Volgende taak</button>` : ''}<button class="btn${next ? '' : ' primary'}" data-act="study-close">${next ? 'Stop voor nu' : 'Sluiten'}</button></div>`;
+      <div class="s-row">${next ? `<button class="btn primary" data-act="study-next">${icon('arrowr')} Volgende taak</button>` : more ? `<button class="btn primary" data-act="study-extra" data-id="${more.course}" data-ch="${more.chapter}">${icon('play')} Verder studeren</button>` : ''}${decks ? `<a class="btn" href="flashcards.html">🗂️ Flashcards</a>` : ''}<button class="btn${next || more ? '' : ' primary'}" data-act="study-close">${next || more ? 'Stop voor nu' : 'Sluiten'}</button></div>`;
   } else if (paged) {
     const doneU = Math.min(it.units, Math.round(itemFrac(it) * it.units)), page = it.from + doneU, pace = studyPace(it);
     if (it.type === 'study') emb = (window.UniPack ? UniPack.studyHtml(c, ch, page, it.to) : '') + (window.UniPdf && (!it.unit || it.unit === 'p') ? UniPdf.studyHtml(c, ch, page) : '');
     const unit = it.unit === 'dia' ? 'Dia' : it.unit === 'oef' ? 'Oefening' : it.unit === 'graf' ? 'Grafiek' : it.unit === 'def' ? 'Kaart' : 'Pagina';
     main = `<div class="s-main"><span class="s-kind">${it.type === 'prep' ? 'Samenvatting maken' : 'Studeren'}</span>
-      <div class="s-page">${unit} ${page}</div><p class="s-sub">${it.type === 'prep' ? 'cursus ' : ''}${rangeText(it.unit, it.from, it.to)} staat vandaag gepland</p>
+      <div class="s-page">${unit} ${page}</div><p class="s-sub">${it.type === 'prep' ? 'cursus ' : ''}${rangeText(it.unit, it.from, it.to)}${it.extra ? ' · extra, bovenop je planning' : ' staat vandaag gepland'}</p>
       <div class="s-bar" role="progressbar" aria-valuenow="${doneU}" aria-valuemin="0" aria-valuemax="${it.units}"><span style="width:${doneU / it.units * 100}%"></span></div>
       <p class="s-count">${doneU} van ${it.units} ${unitWord(it.unit, it.units)} gedaan</p>
       <div class="s-facts"><div><b data-stime>${Timer.fmt(studyMs())}</b><small>bezig</small></div><div><b>${pace ? (Math.round(pace * 10) / 10).toString().replace('.', ',') : '–'}</b><small>min per ${unitWord(it.unit, 1)}</small></div><div><b>±${fmtMin((it.units - doneU) * pace)}</b><small>nog te gaan</small></div></div></div>
@@ -658,15 +688,16 @@ Object.assign(ACT, {
   'study-close'() { closeStudy(); },
   'study-course'(el) {
     Study.only = el.dataset.id || ''; const first = studyQueue()[0];
-    if (!first) { Study.only = ''; toast('Alles voor dit vak is al gedaan vandaag!'); return; }
+    if (!first) { if (!startExtra(Study.only)) Study.only = ''; return; }
     startStudyMode(first.key);
     try { const r = document.documentElement; if (r.requestFullscreen && window.matchMedia('(min-width: 900px)').matches) r.requestFullscreen().catch(() => {}); } catch (e) { /* ignore */ }
   },
   'study-pause'() { studyRun(!Study.running); drawStudy(); },
   'study-resume'() { Study.brk = null; Study.brkAt = studyMs(); studyRun(true); drawStudy(); },
-  'study-next'() { const n = studyQueue()[0]; if (!n) { closeStudy(); return; } Object.assign(Study, { key: n.key, done: false, mark: studyMs(), budget: 0, timeUp: false, felt: '' }); studyRun(true); drawStudy(); },
+  'study-extra'(el) { closeSheetIfOpen(); if (!document.getElementById('study')) Study.only = el.dataset.id || ''; startExtra(el.dataset.id || '', el.dataset.ch || ''); },
+  'study-next'() { const n = studyQueue()[0]; if (!n) { closeStudy(); return; } Object.assign(Study, { key: n.key, extra: null, done: false, mark: studyMs(), budget: 0, timeUp: false, felt: '' }); studyRun(true); drawStudy(); },
   'study-page'() {
-    const it = findItem(Study.key), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
+    const it = studyItem(), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
     if (!Study.running) studyRun(true);
     const now = studyMs(), min = Math.round(clamp((now - Study.mark) / 60000, 0, 30) * 10) / 10; Study.mark = now;
     addLog({ type: it.type, key: it.key, course: it.course, chapter: ch.id, units: 1, unit: it.unit, min, est: false, sm: true });
@@ -677,12 +708,12 @@ Object.assign(ACT, {
     drawStudy();
   },
   'study-undo'() {
-    const it = findItem(Study.key), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
+    const it = studyItem(), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
     const last = logsFor(it.key).filter(l => l.sm && l.day === T && l.units > 0).sort((a, b) => b.at - a.at)[0]; if (!last) return;
     drop('logs', last.id); applyProgress(ch, it.type, -last.units, T); commit({ day: T }); Study.done = false; drawStudy();
   },
   'study-all'() {
-    const it = findItem(Study.key), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
+    const it = studyItem(), ch = it && getChapter(it.chapter), T = todayKey(); if (!ch) return;
     const left = it.units - Math.round(itemFrac(it) * it.units); if (left <= 0) return;
     const min = Math.round(clamp((studyMs() - Study.mark) / 60000, 0, 240) * 10) / 10; Study.mark = studyMs();
     addLog({ type: it.type, key: it.key, course: it.course, chapter: ch.id, units: left, unit: it.unit, min, est: false, sm: true });
@@ -690,7 +721,7 @@ Object.assign(ACT, {
     studyBlockDone(); drawStudy();
   },
   'study-timed'() {
-    const it = findItem(Study.key); if (!it) return;
+    const it = studyItem(); if (!it) return;
     const real = Math.round((studyMs() - Study.mark) / 6000) / 10; Study.mark = studyMs();
     if (!itemDone(it)) toggleItem(it);
     const l = logsFor(it.key).filter(x => x.day === todayKey()).sort((a, b) => b.at - a.at)[0];
@@ -701,7 +732,7 @@ Object.assign(ACT, {
 setInterval(() => {
   if (!document.getElementById('study')) return;
   const t = document.querySelector('[data-stime]'); if (t) t.textContent = Timer.fmt(studyMs());
-  const it = findItem(Study.key), l = document.querySelector('[data-sleft]'); if (l && it) l.textContent = Timer.fmt(Math.max(0, it.min * 60000 - (studyMs() - Study.mark)));
+  const it = studyItem(), l = document.querySelector('[data-sleft]'); if (l && it) l.textContent = Timer.fmt(Math.max(0, it.min * 60000 - (studyMs() - Study.mark)));
   if (Study.brk) {
     const left = Study.brk.end - Date.now(), b = document.querySelector('[data-sbreak]'); if (b) b.textContent = Timer.fmt(Math.max(0, left));
     if (left <= 0 && !Study.brk.over) { Study.brk.over = true; beep('break'); drawStudy(); }
