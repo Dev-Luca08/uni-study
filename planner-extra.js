@@ -492,7 +492,15 @@ setInterval(() => { if (todayKey() !== shownDay) { shownDay = todayKey(); if (!s
 Sync.init().then(() => refreshAll(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { Timer.tick(); refreshAll(false); } else if (Sync.user) Sync.push(); });
 window.addEventListener('storage', e => { if (e.key === FC.decks) { Flash.localAt = 0; Flash.ver++; if (!sheet && !isTyping()) render(); } });
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new version of the site was installed: reload once so the new code and course packs show up at once.
+  // Not while you are studying or a timer runs: then it waits until you close the study screen.
+  const hadController = !!navigator.serviceWorker.controller; let swReload = false;
+  const tryReload = () => { if (!swReload || Study.key || (Timer.s && Timer.s.running) || sheet || isTyping()) return; swReload = false; location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController) return; swReload = true; tryReload(); });
+  setInterval(tryReload, 5000);
+}
 
 /* =========================================================
    Exam schedule: share it with friends, see theirs

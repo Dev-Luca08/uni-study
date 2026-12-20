@@ -1,5 +1,5 @@
 /* Uni Study ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â offline support (made by Luca Cicarelli) */
-const VERSION = 'uni-study-v43';
+const VERSION = 'uni-study-v44';
 const LOCAL = ['./', './index.html', './flashcards.html', './planner.html', './planner.css', './theme.js', './icons.js', './planner-core.js', './planner-plan.js', './planner-ui.js', './planner-extra.js', './planner-simple.js', './navbar.js', './plot.js', './study-packs.js', './course-pdf.js', './goniometrie.html', './gonio.css', './gonio.js', './gonio-data.js', './goniocirkel.png', './goniokwadrant.png', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 const REMOTE = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
@@ -51,6 +51,15 @@ self.addEventListener('fetch', event => {
       const res = await fetch(req);
       if (res.ok || res.type === 'opaque') cache.put(req.url, res.clone());
       return res;
+    })());
+    return;
+  }
+  if (sameOrigin && url.pathname.indexOf('/wiskunde/') >= 0) {
+    // Course packs: always the newest version when online (the saved copy only when offline)
+    event.respondWith((async () => {
+      const cache = await caches.open(VERSION);
+      try { const res = await fetch(req, { cache: 'no-store' }); if (res.ok) cache.put(req, res.clone()); return res; }
+      catch (e) { const hit = await cache.match(req); return hit || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
     })());
     return;
   }
