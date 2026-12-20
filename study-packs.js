@@ -422,7 +422,7 @@
           d + '/' + s.items.length + ' gedaan</span></span><span class="up-bar"><i style="width:' + Math.round(100 * d / s.items.length) + '%"></i></span><span aria-hidden="true">›</span></button>';
       }).join('');
       return '<div class="stack"><div class="row" style="align-items:center"><b class="grow">' + (p.kind === 'graf' ? '📈 ' : p.kind === 'th' ? '📘 ' : p.kind === 'fc' ? '🗂️ ' : '✏️ ') + escH(p.name) + (p.bid ? ' <span class="tag good">ingebouwd</span>' : '') + '</b><span class="muted small">' + count(p) + (p.kind === 'graf' ? ' grafieken' : p.kind === 'th' ? ' begrippen' : p.kind === 'fc' ? ' kaarten' : ' oefeningen') + '</span></div>' + rows +
-        (p.bid ? '<p class="small muted">Zit in de app zelf: iedereen met een vak Wiskunde krijgt dit automatisch.</p>' : '<div class="row">' + (p.srv ? '<span class="tag good">🌐 online voor iedereen</span>' : '<button class="btn sm primary" data-up-pub="' + p.id + '">🌐 Zet online voor iedereen</button>') + '<button class="btn sm" data-up-share="' + p.id + '">Stuur naar vriend</button><button class="btn sm danger" data-up-del="' + p.id + '">Verwijder</button></div>') + '</div>';
+        (p.bid ? '<p class="small muted">Zit in de app zelf: iedereen met een vak Wiskunde krijgt dit automatisch. Versie ' + escH(p.ver || '') + '.</p>' : '<div class="row">' + (p.srv ? '<span class="tag good">🌐 online voor iedereen</span>' : '<button class="btn sm primary" data-up-pub="' + p.id + '">🌐 Zet online voor iedereen</button>') + '<button class="btn sm" data-up-share="' + p.id + '">Stuur naar vriend</button><button class="btn sm danger" data-up-del="' + p.id + '">Verwijder</button></div>') + '</div>';
     }).join('<hr style="border:0;border-top:1px solid var(--line)">');
     var gon = nrm(c.name).indexOf('wiskunde') >= 0 ? '<button class="up-row" data-gonio="cirkel"><span class="grow"><b>📐 Goniometrische cirkel en vierkantsworteltrucje</b><br><span class="small muted">Theorie: standaardhoeken, kwadranten, referentiehoek, poolcoördinaten en oefenmodi</span></span><span aria-hidden="true">›</span></button>' : '';
     return '<section class="card section stack"><div class="section-head"><h2>Oefenen</h2><button class="btn sm" data-up-sendc="' + escH(c.name) + '">📤 Stuur heel dit vak</button></div>' +
@@ -462,8 +462,10 @@
 
   function studyHtml(course, ch, n, to) {
     if (!course || !ch) return '';
-    for (var i = 0; i < packs.length; i++) {
-      var p = packs[i]; if (nrm(p.course) !== nrm(course.name)) continue;
+    // built-in packs first: an older copy of the same bundle (downloaded or imported before) never hides the newest version
+    var list = packs.filter(function (x) { return x.bid; }).concat(packs.filter(function (x) { return !x.bid; }));
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i]; if (nrm(p.course) !== nrm(course.name)) continue;
       for (var j = 0; j < p.secs.length; j++) {
         var s = p.secs[j], hit = chapterFor(course, p, s.key); if (!hit || hit.id !== ch.id) continue;
         if (p.kind === 'fc') return fcQueue(p, s, ch, to ? to - n + 1 : 0);
@@ -624,11 +626,12 @@
   }
 
   /* ---------- built into the site (wiskunde/manifest.json): every account with a course 'Wiskunde…' gets these, always up to date ---------- */
-  var building = false;
+  var building = false, builtinTries = 0;
   async function builtin() {
     var lc = g('listCourses'); if (building || !lc) return; building = true;
     try {
-      var courses = lc().filter(function (c) { return !c.archived && nrm(c.name).indexOf('wiskunde') >= 0; }); if (!courses.length) return;
+      var courses = lc().filter(function (c) { return !c.archived && nrm(c.name).indexOf('wiskunde') >= 0; });
+      if (!courses.length) { if (++builtinTries < 20) setTimeout(builtin, 15000); return; } // your courses may still be loading from your account
       var man = await (await fetch('wiskunde/manifest.json', { cache: 'no-cache' })).json(), c = courses[0], changed = false;
       for (var i = 0; i < man.packs.length; i++) {
         var m = man.packs[i];
