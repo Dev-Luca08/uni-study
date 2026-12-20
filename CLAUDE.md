@@ -20,6 +20,15 @@ Statische site (GitHub Pages: https://dev-luca08.github.io/uni-study/) zonder bu
 - Zet eerst de **algemene regel** (bv. \(\log_a(x) = y \iff x = a^y\)) als aparte stap en pas ze daarna toe op de oefening.
 - De klassen `mop` en `mfrac` zijn van KaTeX: de eigen versies heten `umop` en `ufrac`.
 
+## Grafieken in oefeningen en flashcards (`plot.js`)
+
+- Zet een grafiek rechtstreeks in een stap of antwoord: `[[plot]]{…JSON…}[[/plot]]`. De volledige spec staat bovenaan `plot.js` (functies, parameterkrommen, asymptoten, gebieden, punten, pijlen, legenda in LaTeX).
+- De grafiek wordt getekend uit het functievoorschrift (eigen parser, geen eval). Buiten het domein wordt de kromme onderbroken; een beginpunt zoals bij √(x − 1) wordt exact gezocht.
+- Vergelijk een transformatie altijd met de oorspronkelijke functie: `"base": true` (lichtgrijs, stippellijn). Getransformeerde functies krijgen een paletkleur (`"color": 0, 1, …`).
+- Per stap: eerst de algemene regel, dan de toepassing, dan de grafiek. Bij "Toon antwoord" de volledige grafische oplossing (meerdere grafieken naast elkaar in `<div class="up-plots">…</div>`).
+- Gebruik `"aspect": 1` voor cirkels en de eenheidscirkel (zelfde schaal op beide assen).
+- De grafieken in de oefenbundel en flashcards zijn toegevoegd met een script dat buiten de repo staat. Pas je een pakket aan, bewaar dan de bestaande `[[plot]]`-blokken. `wis-fc-gonio-h1.json` wordt gebouwd door `tests/build-gonio-cards.js`: kaart 20 heeft nu een grafiek die je bij een nieuwe build opnieuw moet toevoegen.
+
 ## Standaard: determinanten met de Laplace-ontwikkeling
 
 Elke uitgewerkte oefening met een determinant van **3×3 of groter** gebruikt Laplace, in deze volgorde, elk als aparte stap:
