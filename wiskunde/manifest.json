@@ -7,21 +7,24 @@
    "file": "wis-fc-h1.json",
    "name": "Flashcards H1 Inleiding",
    "kind": "fc",
-   "n": 29
+   "n": 29,
+   "ver": "2026-12-20-grafieken"
   },
   {
    "bid": "wis-fc-h2",
    "file": "wis-fc-h2.json",
    "name": "Flashcards H2 Functies",
    "kind": "fc",
-   "n": 44
+   "n": 44,
+   "ver": "2026-12-20-grafieken"
   },
   {
    "bid": "wis-fc-h3",
    "file": "wis-fc-h3.json",
    "name": "Flashcards H3 Limieten en continuïteit",
    "kind": "fc",
-   "n": 18
+   "n": 18,
+   "ver": "2026-12-20-grafieken"
   },
   {
    "bid": "wis-fc-h4",
@@ -70,7 +73,8 @@
    "file": "wis-fc-gonio-h1.json",
    "name": "Flashcards H1 Goniometrie (worteltrucje)",
    "kind": "fc",
-   "n": 22
+   "n": 22,
+   "ver": "2026-12-20-grafieken"
   },
   {
    "bid": "wis-fo-h2",
@@ -134,7 +138,7 @@
    "name": "Oefenbundel Wiskunde TEW",
    "kind": "oef",
    "n": 264,
-   "ver": "2026-12-20-notatie"
+   "ver": "2026-12-20-grafieken"
   },
   {
    "bid": "wis-fc-h9",

@@ -132,10 +132,14 @@
   }
   new MutationObserver(function () { if (!texQueued) { texQueued = true; requestAnimationFrame(texRender); } }).observe(document.documentElement, { childList: true, subtree: true });
   function mathify(html) {
-    var TEX = [];
+    var TEX = [], PLOT = [];
+    // graphs ([[plot]]{…}[[/plot]], see plot.js) are drawn as they are, untouched by the notation rules below
+    if (window.UniPlot) html = window.UniPlot.extract(html, function (svg) { PLOT.push(svg); return '\u0006' + (PLOT.length - 1) + '\u0006'; });
     html = String(html || '').replace(/\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)/g, function (all, d, n) { TEX.push([d != null ? d : n, d != null]); return '\u0005' + (TEX.length - 1) + '\u0005'; });
     var h0 = mathifyPlain(html);
-    return TEX.length ? h0.replace(/\u0005(\d+)\u0005/g, function (all, n) { var t = TEX[+n]; return '<span class="tex' + (t[1] ? ' texd' : '') + '" data-tex="' + escH(t[0]) + '">' + escH(t[0]) + '</span>'; }) : h0;
+    if (TEX.length) h0 = h0.replace(/\u0005(\d+)\u0005/g, function (all, n) { var t = TEX[+n]; return '<span class="tex' + (t[1] ? ' texd' : '') + '" data-tex="' + escH(t[0]) + '">' + escH(t[0]) + '</span>'; });
+    if (PLOT.length) h0 = h0.replace(/(?:<br>)*\u0006(\d+)\u0006(?:<br>)*/g, function (all, n) { return '</span>' + PLOT[+n] + '<span class="math">'; });
+    return h0;
   }
   function mathifyPlain(html) {
     // entities hold a ';' that would split rows: park them until the end
