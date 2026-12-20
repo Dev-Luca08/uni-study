@@ -138,28 +138,31 @@
    "name": "Oefenbundel Wiskunde TEW",
    "kind": "oef",
    "n": 264,
-   "ver": "2026-12-20-grafieken-b"
+   "ver": "2026-12-20-grafieken-c"
   },
   {
    "bid": "wis-fc-h9",
    "file": "wis-fc-h9.json",
    "name": "Flashcards H9 Extremum-onderzoek meer veranderlijken",
    "kind": "fc",
-   "n": 37
+   "n": 37,
+   "ver": "2026-12-20-sub"
   },
   {
    "bid": "wis-fo-h9",
    "file": "wis-fo-h9.json",
    "name": "Formules H9 Extremum-onderzoek meer veranderlijken",
    "kind": "fc",
-   "n": 38
+   "n": 38,
+   "ver": "2026-12-20-sub"
   },
   {
    "bid": "wis-th-h9",
    "file": "wis-th-h9.json",
    "name": "Theorie H9 Wiskunde TEW (per boekpagina)",
    "kind": "th",
-   "n": 33
+   "n": 33,
+   "ver": "2026-12-20-sub"
   },
   {
    "bid": "wis-oef-h9",
