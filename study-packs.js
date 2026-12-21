@@ -407,7 +407,7 @@
     return chs(course.id).filter(function (ch) {
       var t = nrm(ch.title);
       if (pack.kind === 'th') return !/(defin|formule|grafiek|oefen|wc ?\d)/.test(t) && (re.test(t) || new RegExp('hoofdstuk ' + key.slice(1) + '([^0-9]|$)').test(t));
-      return pack.kind === 'fc' ? (t.indexOf(pack.label === 'formules' ? 'formule' : 'defin') >= 0 && re.test(t)) : pack.kind === 'graf' ? (t.indexOf('grafiek') >= 0 && re.test(t)) : re.test(t) && t.indexOf('grafiek') < 0;
+      return pack.kind === 'fc' ? (t.indexOf(pack.label === 'formules' ? 'formule' : !pack.label || pack.label === 'definities' ? 'defin' : nrm(pack.label)) >= 0 && re.test(t)) : pack.kind === 'graf' ? (t.indexOf('grafiek') >= 0 && re.test(t)) : re.test(t) && t.indexOf('grafiek') < 0;
     })[0] || null;
   }
 
@@ -459,6 +459,58 @@
     if (dg) dg();
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-fcq]'); if (b) fcAnswer(b.dataset.fcq); });
+
+  /* ---------- Herhalen: the whole chapter again, right in the study screen ----------
+     First the packs that belong to this chapter (like when studying). A chapter without its own pack (e.g. "H2 Functies")
+     gets the definitions, formulas and theory of the same hoofdstuk. Flashcards: flip, "Ken ik" or "Nog niet";
+     exercises and theory: read, open the answer, then next. Nothing here changes your flashcard progress. */
+  var RV = null;
+  function reviewSources(course, chs) {
+    var list = packs.filter(function (x) { return x.bid; }).concat(packs.filter(function (x) { return !x.bid; })), seen = {}, out = [];
+    function add(p, s) { var k = p.bid || p.id; if (seen[k + ':' + s.key] || nrm(p.course) !== nrm(course.name)) return; seen[k + ':' + s.key] = 1; out.push({ p: p, s: s }); }
+    chs.forEach(function (ch) {
+      var n0 = out.length;
+      list.forEach(function (p) { p.secs.forEach(function (s) { var hit = chapterFor(course, p, s.key); if (hit && hit.id === ch.id) add(p, s); }); });
+      if (out.length > n0) return;
+      var m = /(^|[^a-z0-9])h ?(\d+)([^0-9]|$)/.exec(nrm(ch.title)) || /hoofdstuk (\d+)/.exec(nrm(ch.title)), key = m ? 'h' + (m[2] || m[1]) : '';
+      if (!key) return;
+      list.forEach(function (p) { if (p.kind !== 'fc' && p.kind !== 'th') return; if (p.kind === 'fc' && p.label && p.label !== 'definities' && p.label !== 'formules') return; p.secs.forEach(function (s) { if (s.key === key) add(p, s); }); });
+    });
+    return out;
+  }
+  function reviewItem(r) {
+    var p = r.p, it = r.s.items[r.i], fc = p.kind === 'fc';
+    var lbl = '<p class="small muted">' + escH(p.kind === 'th' ? 'Theorie' : fc ? (p.label === 'formules' ? 'Formule' : p.label === 'goniometrie' ? 'Goniometrie' : 'Definitie') : p.kind === 'graf' ? 'Grafiek' : 'Oefening') + ' · ' + RV.queue.length + ' te gaan · ' + RV.ok + ' gekend</p>';
+    var next = '<div class="fcq-btns"><button class="btn" data-rv="no">Nog eens</button><button class="btn primary" data-rv="yes">Ken ik ✓</button></div>';
+    if (fc) return lbl + '<div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) + (RV.flip ? '<div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div>' + next : '<div class="fcq-btns"><button class="btn primary" data-rv="flip" style="grid-column:1/-1">Draai om</button></div>');
+    if (p.kind === 'th') return lbl + '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + '</article>' + next;
+    return lbl + '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
+      ((it.steps || []).length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
+      '<details><summary class="btn sm">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</summary><div class="up-ans"><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.extra || '') + '</div></details>' + next;
+  }
+  function reviewHtml(course, chs, key) {
+    if (!course || !chs || !chs.length) return '';
+    if (!RV || RV.key !== key) {
+      var src = reviewSources(course, chs), all = [];
+      src.forEach(function (r) { r.s.items.forEach(function (_, i) { all.push({ p: r.p, s: r.s, i: i }); }); });
+      RV = { key: key, all: all, queue: all.map(function (_, k) { return k; }), flip: false, ok: 0, names: src.map(function (r) { return r.s.title || r.p.name; }) };
+    }
+    if (!RV.all.length) return '';
+    var gon = chs.some(function (ch) { return /gonio/.test(nrm(ch.title)); }) ? ' <a class="btn sm" href="goniometrie.html">📐 Goniometrie-pagina</a>' : '';
+    var cnt = {}; RV.all.forEach(function (r) { var k = r.p.kind === 'fc' ? 'kaarten' : r.p.kind === 'th' ? 'theoriekaarten' : r.p.kind === 'graf' ? 'grafieken' : 'oefeningen'; cnt[k] = (cnt[k] || 0) + 1; });
+    var head = '<p class="th-k">Herhaal · ' + Object.keys(cnt).map(function (k) { return cnt[k] + ' ' + k; }).join(' · ') + gon + '</p>';
+    if (!RV.queue.length) return '<div class="up-embed up-card fc fcq rvq">' + head + '<p class="fc-term">🎉 Alles herhaald!</p><p class="small muted">Tik op ‘Herhaald’. Of begin opnieuw.</p><div class="fcq-btns"><button class="btn" data-rv="again" style="grid-column:1/-1">Opnieuw herhalen</button></div></div>';
+    return '<div class="up-embed up-card fc fcq rvq">' + head + reviewItem(RV.all[RV.queue[0]]) + '</div>';
+  }
+  function rvAnswer(a) {
+    if (!RV) return;
+    if (a === 'flip') RV.flip = true;
+    else if (a === 'again') { RV.queue = RV.all.map(function (_, k) { return k; }); RV.ok = 0; RV.flip = false; }
+    else { var k = RV.queue.shift(); RV.flip = false; if (a === 'yes') RV.ok++; else RV.queue.splice(Math.min(3, RV.queue.length), 0, k); }
+    var dg = g('drawStudy'); if (dg) dg();
+    var c = document.querySelector('#study .s-content'); if (c && a !== 'flip') c.scrollTop = 0;
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-rv]'); if (b) rvAnswer(b.dataset.rv); });
 
   function studyHtml(course, ch, n, to) {
     if (!course || !ch) return '';
@@ -765,7 +817,7 @@
     '#uptrain .up-foot .btn{min-height:50px}.up-nav{grid-column:1/-1;display:flex;justify-content:space-between}.up-chat .up-steps li{background:rgba(127,127,127,.12)}.up-chat details{margin-top:8px}.up-chat svg{max-width:100%;height:auto}' +
     '@keyframes upin{from{transform:translateY(6px)}to{opacity:1;transform:none}}@media(min-width:760px){#uptrain .up-foot{max-width:712px;width:100%;margin:0 auto;border:0;background:none}}';
   css.textContent += '.mmat{display:inline-grid;gap:.3em .9em;vertical-align:middle;padding:.35em .6em;margin:.3em .25em;border-left:1.8px solid currentColor;border-right:1.8px solid currentColor;text-align:center;line-height:1.4;background:linear-gradient(currentColor,currentColor) left top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) left bottom/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right bottom/.45em 1.8px no-repeat}.mmat.par{border-radius:.7em;background:none}.mmat.det{background:none}.fc-ex{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft,#e1e7fa)}' +
-    '#study .fcq{min-height:46vh;max-height:64vh;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.fcq>*{flex-shrink:0}.fcq-btns{position:sticky;bottom:-20px;padding:10px 0;background:var(--surface,#fff)}.fcq .fc-term{font-size:1.7rem}.fcq-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fcq-btns .btn{min-height:54px;font-size:1.05rem}#study .in:has(.fcq) .s-big,#study .in:has(.fcq) .s-page{display:none}' +
+    '#study .fcq{min-height:46vh;max-height:64vh;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.fcq>*{flex-shrink:0}.fcq-btns{position:sticky;bottom:-20px;padding:10px 0;background:var(--surface,#fff)}.fcq .fc-term{font-size:1.7rem}.fcq-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fcq-btns .btn{min-height:54px;font-size:1.05rem}#study .in:has(.fcq:not(.rvq)) .s-big,#study .in:has(.fcq:not(.rvq)) .s-page{display:none}' +
     '.uph{display:grid;gap:8px;margin:0 0 16px}.uph .up-row{display:flex!important;align-items:center;gap:10px;height:auto!important;min-height:58px;width:100%;text-align:left;white-space:normal;line-height:1.3}.uph .grow{flex:1;min-width:0}.uph .small{font-size:.82rem}.uph .muted{opacity:.7}' +
     '#study .up-card.fc{text-align:center}.fc-term{font-size:1.5rem;padding:14px 4px}' +
     '.up-link{display:flex;align-items:center;gap:8px;margin:6px 0 -2px}.up-link select{min-height:34px;padding:4px 8px;font-size:.85rem;flex:1}' +
@@ -791,7 +843,7 @@
   document.head.appendChild(css);
   if (!document.querySelector('link[data-stix]')) { var lf = document.createElement('link'); lf.rel = 'stylesheet'; lf.dataset.stix = 1; lf.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(lf); }
 
-  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
+  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, reviewHtml: reviewHtml, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
   load().then(function () { if (/planner/.test(location.pathname)) importCourse(); if (packs.length) rerender(); setTimeout(pull, 2000); setTimeout(builtin, 1500); setTimeout(builtin, 6000); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { pull(); builtin(); } });
 })();
