@@ -46,6 +46,9 @@ function computePlan(T) {
   const days = {}, info = {};
   const push = (d, it) => {
     const x = days[d] || (days[d] = { items: [], min: 0 });
+    // the next piece of the same chapter on the same day joins the piece before it (one task "kaart 1–2", not two with the same key)
+    const prev = it.from != null && x.items.find(y => y.key === it.key && y.to === it.from - 1);
+    if (prev) { prev.to = it.to; prev.units += it.units; prev.min += it.min || 0; prev.behind = prev.behind || it.behind; x.min += it.min || 0; return; }
     x.items.push(it);
     if (it.type !== 'exam') x.min += it.min || 0;
   };
