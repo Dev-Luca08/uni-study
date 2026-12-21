@@ -17,6 +17,7 @@
 body { margin: 0; font: 14px system-ui, sans-serif; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
+.flash-svg{display:block;width:100%;max-width:820px;height:auto;max-height:70vh;margin:0 auto;object-fit:contain;border-radius:12px;background:#fff}
 </style><title>Uni Study — Flashcards</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -433,6 +434,14 @@ let session = null;
 let wiz = null;
 
 /* ---------- helpers ---------- */
+// a side that is a whole SVG drawing (e.g. a schema) is shown as a picture. As an <img> it can never run code.
+const isSvg = t => /^\s*<svg[\s>]/i.test(t || '') && /<\/svg>\s*$/i.test(t);
+const svgImg = t => {
+  let x = t.trim().replace(/^<svg(?![^>]*xmlns=)/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  const vb = /^<svg[^>]*viewBox=['"][\d.\s-]*?([\d.]+)[\s,]+([\d.]+)['"]/i.exec(x); // give it its real size, otherwise it shows as a small 300×150 picture
+  if (vb && !/^<svg[^>]*\swidth=/i.test(x)) x = x.replace(/^<svg/i, `<svg width="${vb[1]}" height="${vb[2]}"`);
+  return `<img class="flash-svg" alt="Schema" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(x)}">`;
+};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1608,7 +1617,7 @@ function renderStudy() {
     : c.st === 'learn' ? `<span class="chip learn">Leren <i class="pip ${c.k >= 1 ? 'on' : ''}"></i><i class="pip"></i></span>`
     : `<span class="chip review">Herhaling</span>`;
   const lang = d.langs[sideIdx];
-  const canSpeak = !!(lang && text && window.speechSynthesis);
+  const canSpeak = !!(lang && text && !isSvg(text) && window.speechSynthesis);
   const answers = session.revealed
     ? `<div class="answers">
         <button class="ans again" data-act="ans" data-g="again"><span class="lbl-t">Nog niet</span><small>komt snel terug</small></button>
@@ -1636,7 +1645,7 @@ function renderStudy() {
     <div class="stage"><div class="card-wrap">
       <button class="flash${anim ? ' anim' : ''}" data-act="flip" aria-label="Kaart: ${esc(d.names[sideIdx])}. Tik om om te draaien.">
         <div class="flash-top"><span class="side-label">${esc(d.names[sideIdx])}</span>${chip}</div>
-        <div class="flash-body"><p class="flash-text ${text ? textSize(text) : 'blank'}">${text ? esc(text) : '(deze kant is leeg)'}</p></div>
+        <div class="flash-body">${isSvg(text) ? svgImg(text) : `<p class="flash-text ${text ? textSize(text) : 'blank'}">${text ? esc(text) : '(deze kant is leeg)'}</p>`}</div>
         <div class="flash-foot">
           <span class="side-dots" aria-hidden="true">${Array.from({ length: d.n }, (_, i) => `<span class="${i === session.side ? 'on' : ''}"></span>`).join('')}</span>
           <span class="tap-hint">${session.revealed ? 'tik voor de volgende kant' : 'tik om om te draaien'}</span>
