@@ -671,6 +671,8 @@ function drawStudy() {
       <button class="s-big" data-act="study-page">${icon('check')} ${unit} ${page} klaar</button>
       <div class="s-row"><button class="btn" data-act="study-pause">${Study.running ? icon('pause') + ' Pauze' : icon('play') + ' Verder'}</button><button class="btn" data-act="study-undo" ${doneU ? '' : 'disabled'}>${icon('undo')} Foutje</button><button class="btn" data-act="study-all">Alles klaar</button></div>`;
   } else {
+    // herhalen: the chapter's cards, theory or exercises right on the page (no need to go look for them)
+    if ((it.type === 'review' || it.type === 'final') && window.UniPack && UniPack.reviewHtml) emb = UniPack.reviewHtml(c, (it.type === 'final' ? (it.chapters || []).map(getChapter) : [ch]).filter(Boolean), it.key);
     main = `<div class="s-main"><span class="s-kind">${KIND[it.type].label}</span><h2>${itemText(it).title}</h2><p class="s-sub">${itemText(it).meta}</p>
       <div class="s-page" data-sleft>${Timer.fmt(Math.max(0, it.min * 60000 - (studyMs() - Study.mark)))}</div><p class="s-sub">Herhaal tot de tijd om is, of tot je alles weer kent.</p>
       ${ch && (ch.hard || []).some(h => !h.ok) ? `<div class="alert warn" style="text-align:left"><span class="ai">${icon('warn')}</span><div class="grow"><p><b>Moeilijke stukken:</b> ${ch.hard.filter(h => !h.ok).map(h => esc(h.text)).join(' · ')}</p></div></div>` : ''}</div>
