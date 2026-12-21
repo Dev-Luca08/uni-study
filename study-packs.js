@@ -843,7 +843,7 @@
   document.head.appendChild(css);
   if (!document.querySelector('link[data-stix]')) { var lf = document.createElement('link'); lf.rel = 'stylesheet'; lf.dataset.stix = 1; lf.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(lf); }
 
-  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, reviewHtml: reviewHtml, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
+  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, reviewHtml: reviewHtml, mathify: mathify, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
   load().then(function () { if (/planner/.test(location.pathname)) importCourse(); if (packs.length) rerender(); setTimeout(pull, 2000); setTimeout(builtin, 1500); setTimeout(builtin, 6000); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { pull(); builtin(); } });
 })();

@@ -130,7 +130,8 @@
    "file": "wis-graf.json",
    "name": "Grafieken Wiskunde TEW",
    "kind": "graf",
-   "n": 47
+   "n": 47,
+   "ver": "2026-12-21-opgaves"
   },
   {
    "bid": "wis-oef",
@@ -177,7 +178,8 @@
    "file": "wis-graf-h9.json",
    "name": "Grafieken H9 Wiskunde TEW",
    "kind": "graf",
-   "n": 9
+   "n": 9,
+   "ver": "2026-12-21-opgaves"
   }
  ],
  "chapters": [
