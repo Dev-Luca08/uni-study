@@ -149,7 +149,8 @@
     h = h.replace(/\blim\s*<sub>([\s\S]*?)<\/sub>/g, '<span class="umop lim"><span class="msym">lim</span><span class="mlo">$1</span></span>');
     h = h.replace(/∫\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="umop"><span class="mup">$2</span><span class="msym">∫</span><span class="mlo">$1</span></span>');
     // real fractions: a/b, (..)/(..), [..]/h, df/dx (not for words like en/of)
-    var opnd = '(\\[[^\\[\\]]{1,80}\\]|\\((?:[^()]|\\([^()]*\\)){1,80}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
+    // a function value like f(x), f'(x), R(q) or ⟨f⟩(x) stays whole in the numerator (not "f · x/x")
+    var opnd = '(\\[[^\\[\\]]{1,80}\\]|(?:⟨[A-Za-z]⟩|(?<![A-Za-z0-9])[A-Za-z][′\']?)?\\((?:[^()]|\\([^()]*\\)){1,80}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var tok = '(√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var frac = function (all, a, b) {
       if (/^[A-Za-z]{3,}$/.test(a) && /^[A-Za-z]{3,}$/.test(b)) return all;
