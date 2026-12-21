@@ -1,0 +1,14 @@
+{
+ "version": "2026-12-21",
+ "match": "recht",
+ "sort": false,
+ "packs": [
+  {
+   "bid": "recht-begrippen",
+   "file": "recht-begrippen.json",
+   "name": "Begrippen en schema's Recht en Onderneming",
+   "kind": "fc",
+   "n": 546
+  }
+ ]
+}

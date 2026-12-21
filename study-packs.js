@@ -385,7 +385,7 @@
     var c = coursesByName(p.course)[0], chs = g('chaptersOf'), nc = g('newChapter'), cm = g('commit'); if (!c || !chs || !nc) return;
     p.map = p.map || {};
     p.secs.forEach(function (s) {
-      var title = (s.key === 'alle' ? 'Alle' : s.key.toUpperCase()) + ' ' + (p.label || 'definities'), have = chs(c.id).filter(function (ch) { return nrm(ch.title) === nrm(title); })[0];
+      var title = s.ch || ((s.key === 'alle' ? 'Alle' : s.key.toUpperCase()) + ' ' + (p.label || 'definities')), have = chs(c.id).filter(function (ch) { return nrm(ch.title) === nrm(title); })[0];
       if (!have) nc(c.id, { title: title, unit: 'def', pages: s.items.length, kind: 'theorie', mpu: 1.5 });
       p.map[s.key] = title;
     });
@@ -433,6 +433,7 @@
   /* ---------- in the study screen: show the exact exercise or graph that is planned ---------- */
   // flashcards in the study screen: Anki-style, any order, a card only counts after 2× "ken ik" in a row
   var FQ = null;
+  function fmt(p, t) { return p && p.plain ? escH(t || '') : mathify(t); }
   function fcQueue(p, s, ch, left) {
     var dm = doneMap(), key = ch.id + ':' + p.id;
     if (!FQ || FQ.key !== key) {
@@ -442,8 +443,8 @@
     if (!FQ.queue.length) return '<div class="up-embed up-card fc fcq"><p class="fc-term">🎉 Alle kaarten voor vandaag gekend!</p></div>';
     var idx = FQ.queue[0], it = s.items[idx], st = FQ.streak[idx] || 0;
     return '<div class="up-embed up-card fc fcq"><p class="small muted">' + FQ.queue.length + ' kaart' + (FQ.queue.length === 1 ? '' : 'en') + ' te gaan · ' + (st ? '1× goed, nog 1× om te kennen' : 'nieuw of nog niet gekend') + '</p>' +
-      '<div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) +
-      (FQ.flip ? '<div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div><div class="fcq-btns"><button class="btn" data-fcq="no">Nog niet</button><button class="btn primary" data-fcq="yes">Ken ik ✓</button></div>'
+      '<div class="fc-term">' + fmt(p, it.q) + '</div>' + gonioBtns(it) +
+      (FQ.flip ? '<div class="up-ans"><div class="up-res">' + fmt(p, it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div><div class="fcq-btns"><button class="btn" data-fcq="no">Nog niet</button><button class="btn primary" data-fcq="yes">Ken ik ✓</button></div>'
         : '<div class="fcq-btns"><button class="btn primary" data-fcq="flip" style="grid-column:1/-1">Draai om</button></div>') + '</div>';
   }
   function fcAnswer(a) {
@@ -480,9 +481,9 @@
   }
   function reviewItem(r) {
     var p = r.p, it = r.s.items[r.i], fc = p.kind === 'fc';
-    var lbl = '<p class="small muted">' + escH(p.kind === 'th' ? 'Theorie' : fc ? (p.label === 'formules' ? 'Formule' : p.label === 'goniometrie' ? 'Goniometrie' : 'Definitie') : p.kind === 'graf' ? 'Grafiek' : 'Oefening') + ' · ' + RV.queue.length + ' te gaan · ' + RV.ok + ' gekend</p>';
+    var lbl = '<p class="small muted">' + escH(p.kind === 'th' ? 'Theorie' : fc ? (p.label === 'formules' ? 'Formule' : p.label === 'goniometrie' ? 'Goniometrie' : p.label === 'begrippen' ? 'Begrip' : 'Definitie') : p.kind === 'graf' ? 'Grafiek' : 'Oefening') + ' · ' + RV.queue.length + ' te gaan · ' + RV.ok + ' gekend</p>';
     var next = '<div class="fcq-btns"><button class="btn" data-rv="no">Nog eens</button><button class="btn primary" data-rv="yes">Ken ik ✓</button></div>';
-    if (fc) return lbl + '<div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) + (RV.flip ? '<div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div>' + next : '<div class="fcq-btns"><button class="btn primary" data-rv="flip" style="grid-column:1/-1">Draai om</button></div>');
+    if (fc) return lbl + '<div class="fc-term">' + fmt(p, it.q) + '</div>' + gonioBtns(it) + (RV.flip ? '<div class="up-ans"><div class="up-res">' + fmt(p, it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div>' + next : '<div class="fcq-btns"><button class="btn primary" data-rv="flip" style="grid-column:1/-1">Draai om</button></div>');
     if (p.kind === 'th') return lbl + '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + '</article>' + next;
     return lbl + '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
       ((it.steps || []).length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
@@ -679,19 +680,31 @@
 
   /* ---------- built into the site (wiskunde/manifest.json): every account with a course 'Wiskunde…' gets these, always up to date ---------- */
   var building = false, builtinTries = 0;
+  // built-in course content: a folder with a manifest per course (matched on the course name)
+  var BUILTIN = [{ dir: 'wiskunde', match: 'wiskunde' }, { dir: 'recht', match: 'recht' }];
   async function builtin() {
     var lc = g('listCourses'); if (building || !lc) return; building = true;
+    var any = false;
     try {
-      var courses = lc().filter(function (c) { return !c.archived && nrm(c.name).indexOf('wiskunde') >= 0; });
-      if (!courses.length) { if (++builtinTries < 20) setTimeout(builtin, 15000); return; } // your courses may still be loading from your account
-      var man = await (await fetch('wiskunde/manifest.json', { cache: 'no-cache' })).json(), c = courses[0], changed = false;
+      for (var bi = 0; bi < BUILTIN.length; bi++) {
+        var B = BUILTIN[bi], cs = lc().filter(function (c) { return !c.archived && nrm(c.name).indexOf(B.match) >= 0; });
+        if (!cs.length) continue;
+        any = true;
+        try { await builtinFor(B.dir, cs[0]); } catch (e) { /* offline: try again next time */ }
+      }
+      if (!any && ++builtinTries < 20) setTimeout(builtin, 15000); // your courses may still be loading from your account
+    } finally { building = false; }
+  }
+  async function builtinFor(dir, c) {
+    {
+      var man = await (await fetch(dir + '/manifest.json', { cache: 'no-cache' })).json(), changed = false;
       for (var i = 0; i < man.packs.length; i++) {
         var m = man.packs[i];
         var have = packs.filter(function (x) { return x.bid === m.bid; })[0] || packs.filter(function (x) { return !x.bid && x.kind === m.kind && nrm(x.name) === nrm(m.name) && nrm(x.course) === nrm(c.name); })[0];
         var ver = m.ver || man.version; // a pack can carry its own version, so one changed pack reloads without re-sorting the chapters
         if (have && have.bid && have.ver === ver && nrm(have.course) === nrm(c.name)) continue;
-        var d = await (await fetch('wiskunde/' + m.file, { cache: 'no-cache' })).json();
-        var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: ver, name: d.name, kind: d.kind, label: d.label, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
+        var d = await (await fetch(dir + '/' + m.file, { cache: 'no-cache' })).json();
+        var p = { id: have ? have.id : 'b-' + m.bid, bid: m.bid, ver: ver, name: d.name, kind: d.kind, label: d.label, plain: d.plain ? 1 : 0, course: c.name, at: Date.now(), map: have && have.map, srv: have && have.srv, owner: have && have.owner, secs: d.secs };
         if (p.kind === 'fc') ensureChapters(p);
         await save(p); changed = true;
         // the same bundle downloaded twice (it was online twice): keep only the built-in one
@@ -709,7 +722,7 @@
       // sort the course once per version: per hoofdstuk theorie → definities → formules → grafieken → werkcollege → test jezelf
       var sk = 'us-builtin-sort:' + c.id + ':' + man.version, put = g('put');
       var done = false; try { done = !!localStorage.getItem(sk); } catch (e) {}
-      if (!done && chs && put) {
+      if (!done && chs && put && man.sort !== false) {
         try { if (cm) cm(); } catch (e) {} // refresh the cached chapter list first
         var key = function (x) {
           var t = nrm(x.title), hs = (t.match(/(?:^|[^a-z0-9])h ?(\d{1,2})(?![0-9])/g) || []).map(function (m) { return parseInt(m.replace(/\D/g, ''), 10); });
@@ -722,7 +735,7 @@
         try { localStorage.setItem(sk, '1'); } catch (e) {}
       }
       if (changed) { try { if (cm) cm(); } catch (e) {} rerender(); }
-    } catch (e) { /* offline: try again next time */ } finally { building = false; }
+    }
   }
 
   /* ---------- online: bundles for everyone who is signed in ---------- */
@@ -817,6 +830,7 @@
     '#uptrain .up-foot .btn{min-height:50px}.up-nav{grid-column:1/-1;display:flex;justify-content:space-between}.up-chat .up-steps li{background:rgba(127,127,127,.12)}.up-chat details{margin-top:8px}.up-chat svg{max-width:100%;height:auto}' +
     '@keyframes upin{from{transform:translateY(6px)}to{opacity:1;transform:none}}@media(min-width:760px){#uptrain .up-foot{max-width:712px;width:100%;margin:0 auto;border:0;background:none}}';
   css.textContent += '.mmat{display:inline-grid;gap:.3em .9em;vertical-align:middle;padding:.35em .6em;margin:.3em .25em;border-left:1.8px solid currentColor;border-right:1.8px solid currentColor;text-align:center;line-height:1.4;background:linear-gradient(currentColor,currentColor) left top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) left bottom/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right bottom/.45em 1.8px no-repeat}.mmat.par{border-radius:.7em;background:none}.mmat.det{background:none}.fc-ex{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft,#e1e7fa)}' +
+    '.up-svg{margin:12px 0 0}.up-svg svg{display:block;width:100%;height:auto;max-width:820px;margin:0 auto;border-radius:10px;background:#fff}' +
     '#study .fcq{min-height:46vh;max-height:64vh;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.fcq>*{flex-shrink:0}.fcq-btns{position:sticky;bottom:-20px;padding:10px 0;background:var(--surface,#fff)}.fcq .fc-term{font-size:1.7rem}.fcq-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fcq-btns .btn{min-height:54px;font-size:1.05rem}#study .in:has(.fcq:not(.rvq)) .s-big,#study .in:has(.fcq:not(.rvq)) .s-page{display:none}' +
     '.uph{display:grid;gap:8px;margin:0 0 16px}.uph .up-row{display:flex!important;align-items:center;gap:10px;height:auto!important;min-height:58px;width:100%;text-align:left;white-space:normal;line-height:1.3}.uph .grow{flex:1;min-width:0}.uph .small{font-size:.82rem}.uph .muted{opacity:.7}' +
     '#study .up-card.fc{text-align:center}.fc-term{font-size:1.5rem;padding:14px 4px}' +
