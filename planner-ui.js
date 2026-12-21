@@ -514,7 +514,7 @@ function renderCourse(c) {
   else if (!p.chs.length) state1 = `<div class="alert"><span class="ai">📚</span><div class="grow"><p>Voeg hieronder je hoofdstukken toe of upload je bestanden.</p></div></div>`;
   else if (r.reason === 'noexam') state1 = `<div class="alert"><span class="ai">📅</span><div class="grow"><p>Kies een examendatum (of een minimum per dag bij Planning-instellingen) zodat ik dit vak kan inplannen.</p><div class="row"><button class="btn xs primary" data-act="course-edit" data-id="${c.id}">Examendatum kiezen</button></div></div></div>`;
   else if (p.pct >= 100) state1 = `<div class="alert good"><span class="ai">🏆</span><div class="grow"><p>Alles gekend! Nu nog herhalen tot het examen.</p></div></div>`;
-  else if (!r.feasible) state1 = `<div class="alert bad"><span class="ai">⚠️</span><div class="grow"><p>${r.noTime ? 'Er is geen studietijd meer vóór de deadline.' : `Krap: je hebt ±${fmtMin(r.need * avgCap())} per dag nodig voor dit vak.`} Geef meer tijd per dag, minder buffer-dagen of een latere "kennen tegen"-datum.</p></div></div>`;
+  else if (!r.feasible) state1 = `<div class="alert bad tap" data-act="krap" data-id="${c.id}" role="button" tabindex="0"><span class="ai">⚠️</span><div class="grow"><p>${r.noTime ? 'Er is geen studietijd meer vóór de deadline.' : `Krap: je hebt ±${fmtMin(r.need * avgCap())} per dag nodig voor dit vak.`} Geef meer tijd per dag, minder buffer-dagen of een latere "kennen tegen"-datum.</p><p class="small"><b>Tik hier om het op te lossen ›</b></p></div></div>`;
   else if (r.finish) state1 = `<div class="alert good"><span class="ai">✅</span><div class="grow"><p>Op schema: klaar met studeren op <b>${fmtDay(r.finish, 'long')}</b>${exam ? `, daarna ${plural(Math.max(0, diffDays(r.finish, exam) - 1), 'dag', 'dagen')} om te herhalen` : ''}. Deze week ±${fmtMin(wl.perDay)} per dag.</p></div></div>`;
   return `
     <div class="top" style="padding-top:0"><button class="btn sm ghost" data-act="courses-back">← Vakken</button><span class="grow"></span><button class="btn sm primary" data-up-sendc="${esc(c.name)}">📤 Stuur heel dit vak</button><button class="btn sm" data-act="course-edit" data-id="${c.id}">✏️ Bewerken</button></div>
@@ -536,8 +536,9 @@ function renderCourse(c) {
         <div><small>Jouw tempo</small><b>${ms ? (Math.round(ms.mpu * 10) / 10).toString().replace('.', ',') + ' min/p' : (c.minPerPage ?? cfg().minPerPage) + ' min/p'}</b>${ms ? ' <span class="tag good">gemeten</span>' : ''}</div>
       </div>
     </section>
+    ${typeof hardCourseCard === 'function' ? hardCourseCard(c) : ''}
     <section class="card section">
-      <div class="section-head"><h2>Hoofdstukken</h2><span class="muted small">${p.chs.length}</span></div>
+      <div class="section-head"><h2>Hoofdstukken</h2><span class="muted small">${p.chs.length} · tik op een hoofdstuk om het te openen</span></div>
       <div class="chapters">${p.chs.map((ch, i) => chapterRow(c, ch, i, p.chs.length)).join('') || '<p class="muted small">Nog geen hoofdstukken.</p>'}</div>
       <div class="row section"><button class="btn sm primary" data-act="chapter-new" data-course="${c.id}">+ Hoofdstuk</button><button class="btn sm" data-act="upload" data-course="${c.id}">📄 Bestanden uploaden</button><button class="btn sm" data-act="bulk" data-course="${c.id}">⚡ Meerdere tegelijk</button></div>
     </section>
@@ -737,7 +738,8 @@ SHEETS.chapter = () => {
   const offs = c ? reviewOffsets(c) : [];
   const revList = ch.knownDay && offs.length ? `<div class="stack"><span class="lbl">🔁 Herhalingen</span><div class="list-edit">${offs.map((o, i) => { const dd = addDays(ch.knownDay, o); const dn = (ch.reviews || {})[i]; return `<div class="le${dn ? ' ok' : ''}"><span>Herhaling ${i + 1}: ${fmtDay(dd)} ${dn ? `· gedaan ${fmtDay(dn, 'dm')}` : ''}</span><button type="button" class="btn xs" data-act="rev-toggle" data-id="${ch.id}" data-i="${i}">${dn ? '↩️' : '✓'}</button></div>`; }).join('')}</div></div>` : '';
   const decks = (ch.decks || []).map(id => Flash.get(id)).filter(Boolean);
-  return sheetHead('📖 ' + esc(ch.title)) + `
+  return sheetHead('📖 ' + esc(ch.title)) + chapterContent(c, ch) + `
+    <details class="more card flat ch-set"${sheet.set ? ' open' : ''}><summary>⚙️ Instellingen van dit hoofdstuk</summary>
     <form class="form" data-form="chapter" id="ch-form">
       <label class="fld"><span>Titel</span><input class="field" name="title" value="${esc(ch.title)}" maxlength="90" required></label>
       <div class="toggle-row card flat"><div><b>Moet je eerst nog een samenvatting maken?</b><p class="help">Dan plan ik eerst tijd in om samen te vatten, en daarna om te studeren.</p></div><span class="switch"><input type="checkbox" name="needSummary" ${ch.needSummary ? 'checked' : ''} data-change="need-summary" aria-label="Samenvatting nodig"><i></i></span></div>
@@ -762,7 +764,7 @@ SHEETS.chapter = () => {
       <label class="btn sm" style="justify-self:start">📄 Tel de pagina's van een bestand<input type="file" hidden data-change="ch-file" accept=".pdf,.pptx,.ppsx,.docx,.odt,.odp,.txt,.md,image/*"></label>
       <p class="privacy"><span>🔒</span><span>Je bestand wordt alleen op dit toestel gelezen om de pagina's te tellen en daarna meteen vergeten. Er wordt niets geüpload of opgeslagen.</span></p>
       <div class="sheet-foot"><button type="button" class="btn danger" data-act="chapter-del" data-id="${ch.id}">🗑</button><button class="btn primary">Opslaan</button></div>
-    </form>
+    </form></details>
     <section class="section stack">
       ${revList}
       <div class="stack"><span class="lbl">⚠️ Moeilijke stukken</span>

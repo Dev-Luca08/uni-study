@@ -672,10 +672,11 @@ function drawStudy() {
       <div class="s-row"><button class="btn" data-act="study-pause">${Study.running ? icon('pause') + ' Pauze' : icon('play') + ' Verder'}</button><button class="btn" data-act="study-undo" ${doneU ? '' : 'disabled'}>${icon('undo')} Foutje</button><button class="btn" data-act="study-all">Alles klaar</button></div>`;
   } else {
     // herhalen: the chapter's cards, theory or exercises right on the page (no need to go look for them)
-    if ((it.type === 'review' || it.type === 'final') && window.UniPack && UniPack.reviewHtml) emb = UniPack.reviewHtml(c, (it.type === 'final' ? (it.chapters || []).map(getChapter) : [ch]).filter(Boolean), it.key);
+    if ((it.type === 'review' || it.type === 'final') && window.UniPack && UniPack.reviewHtml) emb = UniPack.reviewHtml(c, (it.type === 'final' ? (it.chapters || []).map(getChapter) : [ch]).filter(Boolean), it.key, { pick: it.type === 'review' && ch ? Math.max(3, Math.round((it.min || 10) / Math.max(2, mpu(c, ch)))) : 0 });
+    const rvInfo = window.UniPack && UniPack.reviewInfo ? UniPack.reviewInfo(it.key) : null;
     main = `<div class="s-main"><span class="s-kind">${KIND[it.type].label}</span><h2>${itemText(it).title}</h2><p class="s-sub">${itemText(it).meta}</p>
-      <div class="s-page" data-sleft>${Timer.fmt(Math.max(0, it.min * 60000 - (studyMs() - Study.mark)))}</div><p class="s-sub">Herhaal tot de tijd om is, of tot je alles weer kent.</p>
-      ${ch && (ch.hard || []).some(h => !h.ok) ? `<div class="alert warn" style="text-align:left"><span class="ai">${icon('warn')}</span><div class="grow"><p><b>Moeilijke stukken:</b> ${ch.hard.filter(h => !h.ok).map(h => esc(h.text)).join(' · ')}</p></div></div>` : ''}</div>
+      <div class="s-page" data-sleft>${Timer.fmt(Math.max(0, it.min * 60000 - (studyMs() - Study.mark)))}</div>${it.type === 'review' && ch ? reviewTodo(it, ch, c, rvInfo) : '<p class="s-sub">Herhaal tot de tijd om is, of tot je alles weer kent.</p>'}
+      ${it.type !== 'review' && ch && (ch.hard || []).some(h => !h.ok) ? `<div class="alert warn" style="text-align:left"><span class="ai">${icon('warn')}</span><div class="grow"><p><b>Moeilijke stukken:</b> ${ch.hard.filter(h => !h.ok).map(h => esc(h.text)).join(' · ')}</p></div></div>` : ''}</div>
       <button class="s-big" data-act="study-timed">${icon('check')} Herhaald</button>
       <div class="s-row"><button class="btn" data-act="study-pause">${Study.running ? icon('pause') + ' Pauze' : icon('play') + ' Verder'}</button></div>`;
   }
@@ -778,3 +779,94 @@ setInterval(() => {
   view = { tab: 'courses', course: c.id }; render();
   toast(n ? `${n} onderdelen toegevoegd aan ${c.name} ✓` : 'Alles stond er al in', 5000);
 })();
+/* ---------- Chapter page: everything in this chapter, one tap to do it, ticked when done ---------- */
+function chapterContent(c, ch) {
+  if (!c || !ch) return '';
+  const tot = studyTotal(ch), done = Math.min(ch.done || 0, tot), u = ch.unit || 'p';
+  const items = window.UniPack && UniPack.chapterItems ? UniPack.chapterItems(c, ch) : [];
+  const nDone = items.length ? items.filter(x => x.done).length : done, nAll = items.length || tot;
+  const left = tot - done;
+  const go = left > 0 ? `<button class="btn primary" data-act="study-extra" data-id="${c.id}" data-ch="${ch.id}">${icon('play')} Studeer dit hoofdstuk</button>` : '';
+  let body = '';
+  if (items.length) {
+    const w = it => it.graf ? 'Grafiek' : it.kind === 'fc' ? 'Kaart' : it.kind === 'th' ? 'Theorie' : 'Oefening';
+    body = `<p class="muted small">Tik op een ${items[0].graf ? 'grafiek' : items[0].kind === 'fc' ? 'kaart' : items[0].kind === 'th' ? 'theoriekaart' : 'oefening'} om ze te maken. Kon je het? Dan wordt ze afgevinkt.</p>
+      <ol class="chi-list">${items.map(it => `<li><button type="button" class="chi${it.done ? ' ok' : ''}${it.hard ? ' hard' : ''}" data-up-open="${esc(it.pack)}" data-up-sec="${esc(it.key)}" data-up-i="${it.i}" aria-label="${w(it)} ${esc(it.nr)}${it.done ? ', gedaan' : ''}"><span class="chi-c">${it.done ? '✓' : ''}</span><span class="chi-n">${esc(it.nr)}</span><span class="chi-t">${it.hard ? '⚠️ ' : ''}${esc(it.text) || w(it) + ' ' + esc(it.nr)}</span><span class="chi-go">›</span></button></li>`).join('')}</ol>`;
+  } else if (tot > 0) {
+    body = `<p class="muted small">Tik op de laatste ${u === 'dia' ? 'dia' : 'pagina'} die je gestudeerd hebt: alles tot daar wordt afgevinkt. Tik nog eens om het terug te zetten.</p>
+      <div class="pg-grid">${Array.from({ length: tot }, (_, i) => i + 1).map(n => `<button type="button" class="pg${n <= done ? ' ok' : ''}" data-act="ch-page" data-id="${ch.id}" data-p="${n}" aria-pressed="${n <= done}">${n}</button>`).join('')}</div>`;
+  } else body = `<p class="muted small">Dit hoofdstuk heeft nog geen pagina's. Vul het aantal in bij de instellingen hieronder.</p>`;
+  return `<section class="stack ch-page">
+    <div class="row"><div class="grow"><b>${nDone} van ${nAll} ${unitWord(items.length ? (items[0].graf ? 'graf' : items[0].kind === 'fc' || items[0].kind === 'th' ? 'def' : 'oef') : u, nAll)} gedaan</b><div class="mini"><span style="width:${nAll ? Math.round(100 * nDone / nAll) : 0}%"></span></div></div>${go}</div>
+    ${body}</section>`;
+}
+ACT['ch-page'] = el => {
+  const ch = getChapter(el.dataset.id); if (!ch) return;
+  const n = int(el.dataset.p), was = ch.done || 0, to = n === was ? n - 1 : n, d = to - was;
+  if (!d) return;
+  if (d > 0) addLog({ type: 'study', key: `page|${ch.id}|${todayKey()}`, course: ch.course, chapter: ch.id, units: d, unit: ch.unit || 'p', min: d * mpu(getCourse(ch.course), ch), est: true });
+  applyProgress(ch, 'study', d, todayKey()); commit(); render(); redrawSheet();
+};
+
+/* ---------- "Krap": tap the warning and fix it right there; the need per day updates as you change things ---------- */
+SHEETS.krap = () => {
+  const c = getCourse(sheet.id); if (!c) return sheetHead('Planning') + '<p>Niet gevonden.</p>';
+  const r = buildPlan().info[c.id] || {}, g = cfg(), avg = avgCap(), T = todayKey();
+  const need = r.feasible ? 0 : (r.noTime ? Infinity : r.need * avg);
+  const buf = c.buffer ?? g.buffer, ms = measured(c.id), pace = c.minPerPage ?? (ms && c.useMeasured !== false ? ms.mpu : g.minPerPage);
+  const dues = chaptersOf(c.id).filter(ch => validDay(ch.due) && ch.due < (c.exam || '9999'));
+  const skips = (c.skips || []).filter(d => d >= T).sort();
+  const days = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+  const f = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
+  const step = (act, val, label, help) => `<div class="kr-row"><div class="grow"><b>${label}</b>${help ? `<p class="help">${help}</p>` : ''}</div><div class="stepper"><button type="button" class="btn sm" data-act="${act}" data-id="${c.id}" data-d="-1" aria-label="Minder">−</button><span>${val}</span><button type="button" class="btn sm" data-act="${act}" data-id="${c.id}" data-d="1" aria-label="Meer">+</button></div></div>`;
+  return sheetHead('⚙️ Planning van ' + esc(c.name)) + `<div class="stack">
+    <div class="alert ${r.feasible ? 'good' : 'bad'}"><span class="ai">${r.feasible ? '✅' : '⚠️'}</span><div class="grow"><p>${r.feasible ? `Het past weer${r.finish ? `: klaar met studeren op <b>${fmtDay(r.finish, 'long')}</b>` : ''}.` : r.noTime ? 'Er is geen studietijd meer vóór de deadline.' : `Nog krap: je hebt ±<b>${fmtMin(need)}</b> per dag nodig, je geeft gemiddeld ±${fmtMin(avg)} per dag (voor al je vakken samen).`}</p><p class="small muted">Alles wat je hieronder verandert, telt meteen mee.</p></div></div>
+    ${step('kr-cap', fmtMin(avg), 'Studietijd per dag', `Gemiddeld per dag, voor al je vakken. Per knop 15 minuten op elke studiedag: ${days.map((d, i) => `${d} ${fmtMin(int(g.cap[i], 0))}`).join(' · ')}`)}
+    ${step('kr-buf', plural(buf, 'dag', 'dagen'), 'Alleen herhalen vóór het examen', 'Minder herhaaldagen = meer dagen om nieuwe leerstof te studeren.')}
+    ${step('kr-pace', f(pace) + ' min/p', 'Tijd per pagina', ms ? `Gemeten: ${f(ms.mpu)} min per pagina.` : 'Hoeveel minuten je gemiddeld over één pagina doet.')}
+    ${dues.length ? `<div class="kr-row"><div class="grow"><b>${plural(dues.length, 'hoofdstuk', 'hoofdstukken')} met een eigen "kennen tegen"-datum</b><p class="help">${dues.slice(0, 4).map(ch => `${esc(ch.title)} (${fmtDay(ch.due)})`).join(' · ')}${dues.length > 4 ? ' …' : ''}</p></div><button type="button" class="btn sm" data-act="kr-dues" data-id="${c.id}">Wis datums</button></div>` : ''}
+    ${skips.length ? `<div class="kr-row"><div class="grow"><b>Dagen zonder dit vak</b><div class="chips-pick">${skips.map(d => `<button type="button" data-act="unskip" data-id="${c.id}" data-day="${d}" aria-pressed="false">${fmtDay(d)} ✕</button>`).join('')}</div></div></div>` : ''}
+    <div class="row"><button type="button" class="btn" data-act="settings">Studietijd per weekdag…</button><button type="button" class="btn" data-act="kr-more" data-id="${c.id}">Alle planning-instellingen…</button></div>
+  </div>`;
+};
+ACT.krap = el => openSheet('krap', { id: el.dataset.id });
+const krDone = () => { commit(); render(); redrawSheet(); };
+ACT['kr-cap'] = el => { const g = cfg(), d = int(el.dataset.d) * 15; g.cap = g.cap.map(v => { v = int(v, 0); return v > 0 || d > 0 ? clamp(v + d, 0, 720) : v; }); touchSettings(); krDone(); };
+ACT['kr-buf'] = el => { const c = getCourse(el.dataset.id); c.buffer = clamp((c.buffer ?? cfg().buffer) + int(el.dataset.d), 0, 30); put('courses', c); krDone(); };
+ACT['kr-pace'] = el => { const c = getCourse(el.dataset.id), ms = measured(c.id), cur = c.minPerPage ?? (ms && c.useMeasured !== false ? ms.mpu : cfg().minPerPage); c.minPerPage = clamp(Math.round((cur + int(el.dataset.d) * .5) * 2) / 2, .5, 120); put('courses', c); krDone(); };
+ACT['kr-dues'] = el => { for (const ch of chaptersOf(el.dataset.id)) if (ch.due) { ch.due = ''; put('chapters', ch); } krDone(); toast('Eigen datums gewist: alles moet nu vóór het examen gekend zijn'); };
+ACT['kr-more'] = () => { closeSheet(); view.planOpen = true; render(); const d = document.querySelector('details.more[open] summary'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.alert.tap')) { e.preventDefault(); e.target.click(); } });
+
+/* ---------- Herhalen: say exactly what to do, not just "herhaal" ---------- */
+function reviewTodo(it, ch, c, info) {
+  if (!ch || !c) return '';
+  const tot = studyTotal(ch), u = ch.unit || 'p', min = Math.max(5, Math.round(it.min || 0));
+  const i = it.idx || 0, n = it.n || 1, last = i === n - 1;
+  const how = i === 0 ? 'Eerste herhaling: alles nog eens grondig.' : last ? 'Laatste herhaling: snel, alleen de kern en wat je moeilijk vond.' : 'Probeer eerst zelf op te halen, kijk pas daarna.';
+  const hard = (ch.hard || []).filter(h => !h.ok);
+  const steps = [];
+  const hardIt = hard.filter(h => h.ref), hardTxt = hard.filter(h => !h.ref);
+  if (hardIt.length && info) steps.push(`Begin met wat je <b>moeilijk</b> vond: ${hardIt.length === 1 ? 'dat stuk staat' : `die ${hardIt.length} stukken staan`} bovenaan hieronder. Maak ${hardIt.length === 1 ? 'het' : 'ze'} opnieuw, zonder eerst te kijken. Snap je het nu? Tik op "⚠️ Moeilijk" om het weg te halen.`);
+  if (hardTxt.length) steps.push(`Kijk ook je notities over moeilijke stukken na: <b>${hardTxt.map(h => esc(h.text)).join(' · ')}</b>.`);
+  const per = s => s >= 60 ? fmtMin(s / 60) : `±${Math.max(10, Math.round(s / 5) * 5)} seconden`;
+  if (info && (info.kinds.oef || info.kinds.graf) && info.pick) steps.push(`Maak deze ${info.pick.length} ${info.kinds.graf ? 'grafieken' : 'oefeningen'} opnieuw, <b>zonder eerst te kijken</b>: ${info.pick.map(x => esc(x)).join(', ')}. Ze staan hieronder. Pas daarna "Toon antwoord" en vergelijk.`);
+  else if (info && (info.kinds.oef || info.kinds.graf)) steps.push(`Maak de ${info.n} ${info.kinds.graf ? 'grafieken' : 'oefeningen'} hieronder opnieuw, eerst zonder te kijken. Kon je het? "Ken ik". Fout? "Nog eens": dan komt ze later terug.`);
+  else if (info && (info.kinds.fc || info.kinds.th)) steps.push(`Ga de ${info.n} ${info.kinds.th && !info.kinds.fc ? 'theoriekaarten' : 'kaarten'} hieronder door. Zeg eerst zelf het antwoord, draai dan om. Kende je het? "Ken ik". Niet? "Nog eens": ze komt terug tot je ze kent.`);
+  if (u === 'p' || u === 'dia') {
+    const w = u === 'dia' ? "dia's" : "pagina's", sec = tot ? (min * 60 * (info ? .5 : 1)) / tot : 0;
+    steps.push(i === 0 || !info
+      ? `Neem je ${u === 'dia' ? 'slides' : 'cursus'} erbij en ga ${w} 1–${tot} door (${per(sec)} per ${u === 'dia' ? 'dia' : 'pagina'}). Dek per ${u === 'dia' ? 'dia' : 'pagina'} de tekst af, leg de kern hardop uit in je eigen woorden en kijk dan na.`
+      : `Blader ${w} 1–${tot} snel door: lees alleen titels, definities en wat je gemarkeerd hebt. Stop bij wat je niet meer weet en lees dat opnieuw.`);
+  }
+  steps.push(`Weet je iets nog niet goed? Zet het bij <b>Moeilijke stukken</b> van dit hoofdstuk, dan komt het bij de volgende herhaling eerst.`);
+  return `<div class="rv-todo"><p class="s-sub"><b>Herhaling ${i + 1} van ${n}</b> · ±${fmtMin(min)} · ${how}</p><ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol></div>`;
+}
+
+function hardCourseCard(c) {
+  const n = window.UniPack && UniPack.hardCount ? UniPack.hardCount(c) : 0;
+  const notes = chaptersOf(c.id).reduce((k, ch) => k + (ch.hard || []).filter(h => !h.ok && !h.ref).length, 0);
+  if (!n && !notes) return '';
+  return `<section class="card section hard-card"><div class="row"><div class="grow"><b>⚠️ Je moeilijke stukken</b><p class="muted small">${n ? `${plural(n, 'oefening of kaart', 'oefeningen en kaarten')} die je moeilijk vond` : ''}${n && notes ? ' · ' : ''}${notes ? plural(notes, 'notitie', 'notities') : ''}. Bij het herhalen komen ze altijd eerst.</p></div>${n ? `<button class="btn primary" data-act="hard-go" data-id="${c.id}">Oefen ze nu</button>` : ''}</div></section>`;
+}
+ACT['hard-go'] = el => { const c = getCourse(el.dataset.id); if (c && window.UniPack) UniPack.openHard(c.name); };

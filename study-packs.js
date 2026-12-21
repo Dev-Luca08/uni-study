@@ -444,7 +444,7 @@
     if (!FQ.queue.length) return '<div class="up-embed up-card fc fcq"><p class="fc-term">🎉 Alle kaarten voor vandaag gekend!</p></div>';
     var idx = FQ.queue[0], it = s.items[idx], st = FQ.streak[idx] || 0;
     return '<div class="up-embed up-card fc fcq"><p class="small muted">' + FQ.queue.length + ' kaart' + (FQ.queue.length === 1 ? '' : 'en') + ' te gaan · ' + (st ? '1× goed, nog 1× om te kennen' : 'nieuw of nog niet gekend') + '</p>' +
-      '<div class="fc-term">' + fmt(p, it.q) + '</div>' + gonioBtns(it) +
+      '<div class="fc-term">' + fmt(p, it.q) + '</div>' + gonioBtns(it) + '<div class="hard-row">' + hardBtn(p, s.key, idx) + '</div>' +
       (FQ.flip ? '<div class="up-ans"><div class="up-res">' + fmt(p, it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div><div class="fcq-btns"><button class="btn" data-fcq="no">Nog niet</button><button class="btn primary" data-fcq="yes">Ken ik ✓</button></div>'
         : '<div class="fcq-btns"><button class="btn primary" data-fcq="flip" style="grid-column:1/-1">Draai om</button></div>') + '</div>';
   }
@@ -483,19 +483,31 @@
   function reviewItem(r) {
     var p = r.p, it = r.s.items[r.i], fc = p.kind === 'fc';
     var lbl = '<p class="small muted">' + escH(p.kind === 'th' ? 'Theorie' : fc ? (p.label === 'formules' ? 'Formule' : p.label === 'goniometrie' ? 'Goniometrie' : p.label === 'begrippen' ? 'Begrip' : 'Definitie') : p.kind === 'graf' ? 'Grafiek' : 'Oefening') + ' · ' + RV.queue.length + ' te gaan · ' + RV.ok + ' gekend</p>';
-    var next = '<div class="fcq-btns"><button class="btn" data-rv="no">Nog eens</button><button class="btn primary" data-rv="yes">Ken ik ✓</button></div>';
+    var next = '<div class="fcq-btns"><button class="btn" data-rv="no">Nog eens</button><button class="btn primary" data-rv="yes">Ken ik ✓</button></div><div class="hard-row">' + hardBtn(p, r.s.key, r.i) + '</div>';
+    if (isHard(p, r.s.key, r.i)) lbl = '<p class="hard-tag">⚠️ Je vond dit moeilijk: maak het opnieuw, zonder eerst te kijken</p>' + lbl;
     if (fc) return lbl + '<div class="fc-term">' + fmt(p, it.q) + '</div>' + gonioBtns(it) + (RV.flip ? '<div class="up-ans"><div class="up-res">' + fmt(p, it.ans) + '</div>' + ((it.ex || matEx(it.q)) ? '<div class="fc-ex"><p class="up-lbl">Voorbeeld</p><div class="up-res">' + mathify(it.ex || matEx(it.q)) + '</div></div>' : '') + (it.extra || '') + '</div>' + next : '<div class="fcq-btns"><button class="btn primary" data-rv="flip" style="grid-column:1/-1">Draai om</button></div>');
     if (p.kind === 'th') return lbl + '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + '</article>' + next;
     return lbl + '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
       ((it.steps || []).length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
       '<details><summary class="btn sm">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</summary><div class="up-ans"><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.extra || '') + '</div></details>' + next;
   }
-  function reviewHtml(course, chs, key) {
+  function reviewHtml(course, chs, key, opt) {
     if (!course || !chs || !chs.length) return '';
     if (!RV || RV.key !== key) {
       var src = reviewSources(course, chs), all = [];
       src.forEach(function (r) { r.s.items.forEach(function (_, i) { all.push({ p: r.p, s: r.s, i: i }); }); });
-      RV = { key: key, all: all, queue: all.map(function (_, k) { return k; }), flip: false, ok: 0, names: src.map(function (r) { return r.s.title || r.p.name; }) };
+      RV = { key: key, all: all, queue: all.map(function (_, k) { return k; }), flip: false, ok: 0, names: src.map(function (r) { return r.s.title || r.p.name; }), kinds: {} };
+      all.forEach(function (r) { RV.kinds[r.p.kind] = (RV.kinds[r.p.kind] || 0) + 1; });
+      var hardIdx = []; all.forEach(function (r, q) { if (isHard(r.p, r.s.key, r.i)) hardIdx.push(q); });
+      var k = opt && opt.pick, ex = all.filter(function (r) { return r.p.kind === 'oef' || r.p.kind === 'graf'; });
+      if (k && ex.length === all.length && all.length > k) { // exercises: an evenly spread choice that fits the time, the same choice when you come back
+        var idx = []; for (var q = 0; q < k; q++) idx.push(Math.min(all.length - 1, Math.floor((q + 0.5) * all.length / k)));
+        idx = idx.filter(function (q) { return hardIdx.indexOf(q) < 0; }).slice(0, Math.max(0, k - hardIdx.length));
+        RV.queue = idx; RV.pick = idx.map(function (q) { return all[q].s.items[all[q].i].nr; });
+      }
+      // what you marked as hard comes first, to make again (not just to read)
+      RV.queue = hardIdx.concat(RV.queue.filter(function (q) { return hardIdx.indexOf(q) < 0; }));
+      RV.hard = hardIdx.map(function (q) { return all[q].s.items[all[q].i].nr; });
     }
     if (!RV.all.length) return '';
     var gon = chs.some(function (ch) { return /gonio/.test(nrm(ch.title)); }) ? ' <a class="btn sm" href="goniometrie.html">📐 Goniometrie-pagina</a>' : '';
@@ -507,12 +519,75 @@
   function rvAnswer(a) {
     if (!RV) return;
     if (a === 'flip') RV.flip = true;
-    else if (a === 'again') { RV.queue = RV.all.map(function (_, k) { return k; }); RV.ok = 0; RV.flip = false; }
+    else if (a === 'again') { RV.queue = RV.all.map(function (_, k) { return k; }); RV.pick = null; RV.ok = 0; RV.flip = false; }
     else { var k = RV.queue.shift(); RV.flip = false; if (a === 'yes') RV.ok++; else RV.queue.splice(Math.min(3, RV.queue.length), 0, k); }
     var dg = g('drawStudy'); if (dg) dg();
     var c = document.querySelector('#study .s-content'); if (c && a !== 'flip') c.scrollTop = 0;
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-rv]'); if (b) rvAnswer(b.dataset.rv); });
+
+  function refOf(p, key, i) { return (p.bid || p.id) + ':' + key + ':' + i; }
+  function byRef(ref) {
+    var m = /^(.*):([^:]+):(\d+)$/.exec(ref || ''); if (!m) return null;
+    var p = packs.filter(function (x) { return x.bid === m[1]; })[0] || packs.filter(function (x) { return x.id === m[1]; })[0]; if (!p) return null;
+    var s = p.secs.filter(function (x) { return x.key === m[2]; })[0], i = +m[3]; if (!s || !s.items[i]) return null;
+    return { p: p, s: s, i: i };
+  }
+  function hardLabel(p, s, i) {
+    var it = s.items[i], t = String(it.title || it.q || '').replace(/\\\(|\\\)|\$\$/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return (s.title || s.key.toUpperCase()) + ' · ' + (it.graf ? 'grafiek ' : p.kind === 'fc' ? 'kaart ' : p.kind === 'th' ? 'theorie ' : 'oef. ') + (it.nr || i + 1) + (t ? ': ' + (t.length > 60 ? t.slice(0, 58) + '…' : t) : '');
+  }
+  function chOfItem(p, key) { var c = coursesByName(p.course)[0]; return c ? chapterFor(c, p, key) : null; }
+  function isHard(p, key, i) { var ch = chOfItem(p, key), r = refOf(p, key, i); return !!(ch && (ch.hard || []).some(function (h) { return h.ref === r && !h.ok; })); }
+  function hardBtn(p, key, i) {
+    var on = isHard(p, key, i);
+    return '<button type="button" class="btn sm hard-btn' + (on ? ' on' : '') + '" data-hard="' + escH(p.id) + '|' + escH(key) + '|' + i + '" aria-pressed="' + on + '">' + (on ? '⚠️ Moeilijk (tik om weg te halen)' : '⚠️ Moeilijk!') + '</button>';
+  }
+  function toggleHard(pid, key, i) {
+    var p = packs.filter(function (x) { return x.id === pid; })[0]; if (!p) return;
+    var s = p.secs.filter(function (x) { return x.key === key; })[0], ch = chOfItem(p, key), put = g('put'), cm = g('commit');
+    if (!s || !ch) { say('Koppel dit pakket eerst aan een hoofdstuk.'); return; }
+    var r = refOf(p, key, i), have = (ch.hard || []).filter(function (h) { return h.ref === r; })[0];
+    ch.hard = (ch.hard || []).slice();
+    if (have && !have.ok) { ch.hard = ch.hard.filter(function (h) { return h !== have; }); say('Niet meer moeilijk ✓'); }
+    else if (have) { have.ok = false; say('Weer bij je moeilijke stukken ⚠️'); }
+    else { ch.hard.push({ id: Math.random().toString(36).slice(2, 10), text: hardLabel(p, s, i), ref: r, ok: false, at: Date.now() }); say('Bij je moeilijke stukken gezet ⚠️ Bij het herhalen komt dit eerst terug.'); }
+    if (put) put('chapters', ch); try { if (cm) cm(); } catch (e) {}
+    if (T) draw(); var dg = g('drawStudy'); if (dg && document.getElementById('study')) dg(); var rs = g('redrawSheet'); if (rs) try { rs(); } catch (e) {} var r2 = g('render'); if (r2 && !document.getElementById('study') && !T) r2();
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-hard]'); if (!b) return; var a = b.dataset.hard.split('|'); toggleHard(a[0], a[1], +a[2]); });
+  // practise all your hard items of a course, one after the other, in the trainer
+  function openHard(courseName) {
+    var c = coursesByName(courseName)[0], chs = g('chaptersOf'); if (!c || !chs) return;
+    var list = []; chs(c.id).forEach(function (ch) { (ch.hard || []).forEach(function (h) { if (h.ok || !h.ref) return; var x = byRef(h.ref); if (x) list.push(x); }); });
+    if (!list.length) { say('Je hebt nog niets als moeilijk aangeduid.'); return; }
+    T = { list: list, li: 0, p: list[0].p, s: list[0].s, i: list[0].i, shown: 0, ans: false, hard: true };
+    var box = document.getElementById('uptrain'); if (!box) { box = document.createElement('div'); box.id = 'uptrain'; document.body.appendChild(box); }
+    document.body.style.overflow = 'hidden'; draw();
+  }
+  function hardCount(c) { var chs = g('chaptersOf'); if (!c || !chs) return 0; var n = 0; chs(c.id).forEach(function (ch) { (ch.hard || []).forEach(function (h) { if (!h.ok && h.ref && byRef(h.ref)) n++; }); }); return n; }
+
+  function chapterItems(course, ch) {
+    if (!course || !ch) return [];
+    var list = packs.filter(function (x) { return x.bid; }).concat(packs.filter(function (x) { return !x.bid; })), dm = doneMap(), out = [], seen = {};
+    list.forEach(function (p) {
+      if (nrm(p.course) !== nrm(course.name)) return;
+      p.secs.forEach(function (s) {
+        var hit = chapterFor(course, p, s.key); if (!hit || hit.id !== ch.id || seen[(p.bid || p.name) + s.key]) return;
+        seen[(p.bid || p.name) + s.key] = 1;
+        // done: ticked one by one (here or in the trainer), or the first ones you did in order in the study screen
+        var D = [], L; s.items.forEach(function (_, i) { if (dm[p.id + ':' + s.key + ':' + i]) D.push(i); });
+        var tot = Math.min(ch.done || 0, s.items.length);
+        for (L = Math.max(0, tot - D.length); L < tot; L++) if (L + D.filter(function (d) { return d >= L; }).length >= tot) break;
+        s.items.forEach(function (it, i) {
+          var t = String(it.title || it.q || '').replace(/\\\(|\\\)|\$\$/g, '').replace(/\\(?:dfrac|frac)\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\([a-zA-Z]+)/g, '$1').replace(/[{}]/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          out.push({ pack: p.id, key: s.key, i: i, nr: it.nr || String(i + 1), text: t.length > 90 ? t.slice(0, 88) + '…' : t, kind: p.kind, graf: !!it.graf, hard: isHard(p, s.key, i), done: !!dm[p.id + ':' + s.key + ':' + i] || i < L });
+        });
+      });
+    });
+    return out;
+  }
+  function reviewInfo(key) { if (!RV || RV.key !== key) return null; return { n: RV.all.length, pick: RV.pick || null, hard: RV.hard || [], kinds: RV.kinds || {} }; }
 
   function studyHtml(course, ch, n, to) {
     if (!course || !ch) return '';
@@ -527,8 +602,8 @@
         var it = s.items[n - 1]; if (!it) return '';
         if (it.fc) return '<div class="up-embed up-card fc"><div class="fc-term">' + mathify(it.q) + '</div>' + gonioBtns(it) + '<details><summary class="btn sm">Draai om</summary><div class="up-ans"><div class="up-res">' + mathify(it.ans) + '</div>' + (it.extra || '') + '</div></details><p class="small muted">Kende je het? Tik op ‘Kaart ' + n + ' klaar’. Nog niet? Lees het en probeer opnieuw.</p></div>';
         return '<div class="up-embed up-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
-          (it.steps.length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
-          '<details><summary class="btn sm">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</summary><div class="up-ans"><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.extra || '') + '</div></details></div>';
+          ((it.steps || []).length ? '<details><summary class="btn sm">' + (it.graf ? 'Zo teken je het' : 'Toon tussenstappen') + '</summary><ol class="up-steps">' + it.steps.map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('') + '</ol></details>' : '') +
+          '<details><summary class="btn sm">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</summary><div class="up-ans"><div class="up-res">' + (it.graf ? it.ans : mathify(it.ans)) + '</div>' + (it.extra || '') + '</div></details><div class="hard-row">' + hardBtn(p, s.key, n - 1) + '</div></div>';
       }
     }
     return '';
@@ -540,8 +615,9 @@
     var on = s.items.filter(function (it) { return it.p && it.p[0] && it.p[0] <= bp && bp <= it.p[1]; });
     if (!on.length) { var before = s.items.filter(function (it) { return it.p && it.p[0] && it.p[0] <= bp; }); if (before.length) on = [before[before.length - 1]]; }
     if (!on.length) return '';
+    var thp = packs.filter(function (x) { return x.secs.indexOf(s) >= 0; })[0];
     return '<div class="up-embed th-embed"><p class="th-k">Theorie bij boek p. ' + bp + ' <span class="muted">· ' + escH(s.title) + '</span></p>' + on.map(function (it) {
-      return '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + '</article>';
+      return '<article class="th-card"><div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + it.q + '</div></div><div class="th-body">' + it.ans + '</div>' + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') + (it.extra || '') + (thp ? '<div class="hard-row">' + hardBtn(thp, s.key, s.items.indexOf(it)) + '</div>' : '') + '</article>';
     }).join('') + '</div>';
   }
 
@@ -571,28 +647,34 @@
     var box = document.getElementById('uptrain'); if (!box) { box = document.createElement('div'); box.id = 'uptrain'; document.body.appendChild(box); }
     document.body.style.overflow = 'hidden'; draw();
   }
-  function close() { var b = document.getElementById('uptrain'); if (b) b.remove(); document.body.style.overflow = ''; T = null; var r = g('render'); if (typeof r === 'function') r(); }
+  function close() { var b = document.getElementById('uptrain'); if (b) b.remove(); document.body.style.overflow = ''; T = null; var r = g('render'); if (typeof r === 'function') r(); var rs = g('redrawSheet'); if (typeof rs === 'function') try { rs(); } catch (e) {} }
   function draw() {
     var box = document.getElementById('uptrain'); if (!box || !T) return;
     var it = T.s.items[T.i], id = T.p.id + ':' + T.s.key + ':' + T.i, dm = doneMap(), n = T.s.items.length;
-    var d = T.s.items.filter(function (_, k) { return dm[T.p.id + ':' + T.s.key + ':' + k]; }).length;
-    var steps = it.steps.slice(0, T.ans ? it.steps.length : T.shown).map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('');
-    var left = it.steps.length - T.shown;
-    box.innerHTML = '<div class="up-top"><button class="up-x" data-up="close" aria-label="Sluiten">✕</button><div class="grow"><b>' + escH(T.s.title) + '</b><div class="up-bar wide"><i style="width:' + Math.round(100 * d / n) + '%"></i></div></div><span class="small muted">' + (T.i + 1) + '/' + n + '</span></div>' +
+    if (T.list) n = T.list.length;
+    var d = T.list ? T.li : T.s.items.filter(function (_, k) { return dm[T.p.id + ':' + T.s.key + ':' + k]; }).length;
+    var ist = it.steps || [], steps = ist.slice(0, T.ans ? ist.length : T.shown).map(function (h, k) { return '<li><span class="up-n">' + (k + 1) + '</span><div>' + mathify(h) + '</div></li>'; }).join('');
+    var left = ist.length - T.shown;
+    box.innerHTML = '<div class="up-top"><button class="up-x" data-up="close" aria-label="Sluiten">✕</button><div class="grow"><b>' + (T.list ? '⚠️ Je moeilijke stukken · ' : '') + escH(T.s.title) + '</b><div class="up-bar wide"><i style="width:' + Math.round(100 * d / n) + '%"></i></div></div><span class="small muted">' + ((T.list ? T.li : T.i) + 1) + '/' + n + '</span></div>' +
       '<div class="up-body"><article class="up-card">' +
       '<p class="small muted">' + escH(it.sub || '') + (dm[id] ? ' · <span class="up-ok">✓ gedaan</span>' : '') + '</p>' +
-      '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + mathify(it.q) + '</div></div>' + gonioBtns(it) +
+      '<div class="up-q"><span class="up-nr">' + escH(it.nr) + '</span><div>' + (T.p.kind === 'th' ? it.q : fmt(T.p, it.q)) + '</div></div>' + gonioBtns(it) +
       (steps ? '<p class="up-lbl">' + (it.graf ? 'Zo teken je het' : 'Tussenstappen') + '</p><ol class="up-steps">' + steps + '</ol>' : '') +
-      (T.ans ? '<div class="up-ans"><p class="up-lbl">' + (it.graf ? 'De grafiek' : 'Antwoord') + '</p><div class="up-res">' + (it.graf ? it.ans : it.fm != null ? it.ans + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') : mathify(it.ans)) + '</div>' + (it.ans ? '' : '<p class="muted">Geen antwoord in de bundel.</p>') + (it.extra || '') + '</div>' : '') +
+      (T.ans ? '<div class="up-ans"><p class="up-lbl">' + (it.graf ? 'De grafiek' : 'Antwoord') + '</p><div class="up-res">' + (it.graf ? it.ans : it.fm != null ? it.ans + (it.fm ? '<div class="th-form">' + mathify(it.fm) + '</div>' : '') : fmt(T.p, it.ans)) + '</div>' + (it.ans ? '' : '<p class="muted">Geen antwoord in de bundel.</p>') + (it.extra || '') + '</div>' : '') +
       '</article></div>' +
       '<div class="up-foot">' + (!T.ans
-        ? (left > 0 ? '<button class="btn" data-up="step">Volgende stap (' + left + ')</button>' : '') + '<button class="btn primary" data-up="ans">' + (it.graf ? 'Toon de grafiek' : 'Toon antwoord') + '</button>'
-        : '<button class="btn" data-up="again">Nog eens later</button><button class="btn primary" data-up="ok">Ik kon het ✓</button>') +
-      '<div class="up-nav"><button class="btn sm ghost" data-up="prev"' + (T.i ? '' : ' disabled') + '>‹ Vorige</button><button class="btn sm ghost" data-up="send">Stuur naar vriend</button><button class="btn sm ghost" data-up="next"' + (T.i < n - 1 ? '' : ' disabled') + '>Volgende ›</button></div></div>';
+        ? (left > 0 ? '<button class="btn" data-up="step">Volgende stap (' + left + ')</button>' : '') + '<button class="btn primary" data-up="ans">' + (it.graf ? 'Toon de grafiek' : T.p.kind === 'fc' ? 'Draai om' : T.p.kind === 'th' ? 'Toon de uitleg' : 'Toon antwoord') + '</button>'
+        : '<button class="btn" data-up="again">Nog eens later</button><button class="btn primary" data-up="ok">' + (T.p.kind === 'fc' ? 'Ken ik ✓' : 'Ik kon het ✓') + '</button>') +
+      '<div class="up-nav"><button class="btn sm ghost" data-up="prev"' + ((T.list ? T.li : T.i) ? '' : ' disabled') + '>‹ Vorige</button>' + hardBtn(T.p, T.s.key, T.i) + '<button class="btn sm ghost" data-up="send">Stuur naar vriend</button><button class="btn sm ghost" data-up="next"' + ((T.list ? T.li : T.i) < n - 1 ? '' : ' disabled') + '>Volgende ›</button></div></div>';
     box.querySelector('.up-body').scrollTop = T.ans || T.shown ? box.querySelector('.up-body').scrollHeight : 0;
   }
-  function go(k) { T.i = Math.max(0, Math.min(T.s.items.length - 1, k)); T.shown = 0; T.ans = false; draw(); }
+  function go(k) {
+    if (T.list) { T.li = Math.max(0, Math.min(T.list.length - 1, k)); var x = T.list[T.li]; T.p = x.p; T.s = x.s; T.i = x.i; }
+    else T.i = Math.max(0, Math.min(T.s.items.length - 1, k));
+    T.shown = 0; T.ans = false; draw();
+  }
   function markOk() {
+    if (T.list) { if (T.li < T.list.length - 1) go(T.li + 1); else { say('Al je moeilijke stukken gedaan! Wat je nu snapt, haal je weg met de knop ⚠️.'); close(); } return; }
     var id = T.p.id + ':' + T.s.key + ':' + T.i, first = !doneMap()[id]; setDone(id, true);
     if (first) {
       var c = coursesByName(T.p.course)[0], ch = chapterFor(c, T.p, T.s.key), ap = g('applyProgress'), cm = g('commit');
@@ -781,7 +863,7 @@
   /* ---------- clicks ---------- */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-up],[data-up-open],[data-up-share],[data-up-del],[data-up-take],[data-up-pub],[data-up-takec],[data-up-sendc]'); if (!b) return;
-    if (b.dataset.upOpen) return open(b.dataset.upOpen, b.dataset.upSec);
+    if (b.dataset.upOpen) return open(b.dataset.upOpen, b.dataset.upSec, b.dataset.upI != null && b.dataset.upI !== '' ? +b.dataset.upI : null);
     if (b.dataset.upShare) return sendPack(b.dataset.upShare);
     if (b.dataset.upPub) return publish(b.dataset.upPub);
     if (b.dataset.upSendc) return sendCourse(b.dataset.upSendc);
@@ -793,12 +875,12 @@
     else if (a === 'step') { T.shown++; draw(); }
     else if (a === 'ans') { T.ans = true; draw(); }
     else if (a === 'ok') markOk();
-    else if (a === 'again') { setDone(T.p.id + ':' + T.s.key + ':' + T.i, false); go((T.i + 1) % T.s.items.length); }
-    else if (a === 'prev') go(T.i - 1);
-    else if (a === 'next') go(T.i + 1);
+    else if (a === 'again') { if (T.list) { T.list.push(T.list[T.li]); go(T.li + 1); return; } setDone(T.p.id + ':' + T.s.key + ':' + T.i, false); go((T.i + 1) % T.s.items.length); }
+    else if (a === 'prev') go((T.list ? T.li : T.i) - 1);
+    else if (a === 'next') go((T.list ? T.li : T.i) + 1);
     else if (a === 'send') sendItem();
   });
-  document.addEventListener('keydown', function (e) { if (!T) return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') go(T.i + 1); else if (e.key === 'ArrowLeft') go(T.i - 1); else if (e.key === ' ' && !T.ans) { e.preventDefault(); if (T.shown < T.s.items[T.i].steps.length) T.shown++; else T.ans = true; draw(); } });
+  document.addEventListener('keydown', function (e) { if (!T) return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') go((T.list ? T.li : T.i) + 1); else if (e.key === 'ArrowLeft') go((T.list ? T.li : T.i) - 1); else if (e.key === ' ' && !T.ans) { e.preventDefault(); if (T.shown < (T.s.items[T.i].steps || []).length) T.shown++; else T.ans = true; draw(); } });
   document.addEventListener('change', async function (e) {
     var el = e.target;
     if (el.dataset && el.dataset.upMap) { var mp = packs.filter(function (x) { return x.id === el.dataset.upMap; })[0]; if (mp) { mp.map = mp.map || {}; mp.map[el.dataset.upKey] = el.value; await save(mp); say(el.value ? 'Gekoppeld aan ' + el.value + ' ✓' : 'Niet meer gekoppeld'); rerender(); } return; }
@@ -831,6 +913,7 @@
     '#uptrain .up-foot .btn{min-height:50px}.up-nav{grid-column:1/-1;display:flex;justify-content:space-between}.up-chat .up-steps li{background:rgba(127,127,127,.12)}.up-chat details{margin-top:8px}.up-chat svg{max-width:100%;height:auto}' +
     '@keyframes upin{from{transform:translateY(6px)}to{opacity:1;transform:none}}@media(min-width:760px){#uptrain .up-foot{max-width:712px;width:100%;margin:0 auto;border:0;background:none}}';
   css.textContent += '.mmat{display:inline-grid;gap:.3em .9em;vertical-align:middle;padding:.35em .6em;margin:.3em .25em;border-left:1.8px solid currentColor;border-right:1.8px solid currentColor;text-align:center;line-height:1.4;background:linear-gradient(currentColor,currentColor) left top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) left bottom/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right bottom/.45em 1.8px no-repeat}.mmat.par{border-radius:.7em;background:none}.mmat.det{background:none}.fc-ex{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft,#e1e7fa)}' +
+    '.hard-row{display:flex;justify-content:flex-end;margin-top:10px}.hard-btn{color:#B35C00;border-color:#F1C48B}.hard-btn.on{background:#FFF1DC;color:#8A4500;border-color:#E8A24A;font-weight:600}.hard-tag{margin:0 0 6px;font-weight:600;color:#8A4500;font-size:.9rem}' +
     '.up-svg{margin:12px 0 0}.up-svg svg{display:block;width:100%;height:auto;max-width:820px;margin:0 auto;border-radius:10px;background:#fff}' +
     '#study .fcq{min-height:46vh;max-height:64vh;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.fcq>*{flex-shrink:0}.fcq-btns{position:sticky;bottom:-20px;padding:10px 0;background:var(--surface,#fff)}.fcq .fc-term{font-size:1.7rem}.fcq-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fcq-btns .btn{min-height:54px;font-size:1.05rem}#study .in:has(.fcq:not(.rvq)) .s-big,#study .in:has(.fcq:not(.rvq)) .s-page{display:none}' +
     '.uph{display:grid;gap:8px;margin:0 0 16px}.uph .up-row{display:flex!important;align-items:center;gap:10px;height:auto!important;min-height:58px;width:100%;text-align:left;white-space:normal;line-height:1.3}.uph .grow{flex:1;min-width:0}.uph .small{font-size:.82rem}.uph .muted{opacity:.7}' +
@@ -858,7 +941,7 @@
   document.head.appendChild(css);
   if (!document.querySelector('link[data-stix]')) { var lf = document.createElement('link'); lf.rel = 'stylesheet'; lf.dataset.stix = 1; lf.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap'; document.head.appendChild(lf); }
 
-  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, reviewHtml: reviewHtml, mathify: mathify, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
+  window.UniPack = { builtin: builtin, flashHomeHtml: flashHomeHtml, studyHtml: studyHtml, reviewHtml: reviewHtml, reviewInfo: reviewInfo, chapterItems: chapterItems, openHard: openHard, hardCount: hardCount, mathify: mathify, load: load, courseHtml: courseHtml, chatHtml: chatHtml, open: open, get ready() { return ready; }, get packs() { return packs; } };
   load().then(function () { if (/planner/.test(location.pathname)) importCourse(); if (packs.length) rerender(); setTimeout(pull, 2000); setTimeout(builtin, 1500); setTimeout(builtin, 6000); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { pull(); builtin(); } });
 })();
