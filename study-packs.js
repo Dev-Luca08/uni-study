@@ -119,6 +119,14 @@
     });
     return kxWait;
   }
+  function fitTex(el) {
+    var k = el.querySelector('.katex-display > .katex') || el.querySelector('.katex'); if (!k) return;
+    k.style.fontSize = ''; var w = el.clientWidth, sw = k.scrollWidth;
+    if (w > 0 && sw > w) k.style.fontSize = Math.max(.55, (w - 4) / sw) * 1.12 + 'em';
+  }
+  var fitT = null;
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.open && d.querySelectorAll) Array.prototype.forEach.call(d.querySelectorAll('.tex.texd[data-ok]'), fitTex); }, true);
+  window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { Array.prototype.forEach.call(document.querySelectorAll('.tex.texd[data-ok]'), fitTex); }, 150); });
   var texQueued = false;
   function texRender() {
     texQueued = false;
@@ -126,7 +134,9 @@
     kx().then(function () {
       Array.prototype.forEach.call(document.querySelectorAll('.tex:not([data-ok])'), function (el) {
         el.setAttribute('data-ok', '1');
-        try { window.katex.render(el.getAttribute('data-tex'), el, { displayMode: el.classList.contains('texd'), throwOnError: false, strict: 'ignore' }); } catch (e) { /* the raw formula stays readable */ }
+        var tx = el.getAttribute('data-tex'), dm = el.classList.contains('texd');
+        if (!dm && /\\(?:frac|lim|sum|prod|int|sqrt|binom)/.test(tx) && !/\\(?:t|d)frac/.test(tx)) tx = '\\displaystyle ' + tx;
+        try { window.katex.render(tx, el, { displayMode: dm, throwOnError: false, strict: 'ignore' }); if (dm) { fitTex(el); setTimeout(function () { fitTex(el); }, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTex(el); }); } } catch (e) { /* the raw formula stays readable */ }
       });
     }).catch(function () {});
   }
@@ -150,13 +160,24 @@
     h = h.replace(/∫\s*<sub>([\s\S]*?)<\/sub>\s*<sup>([\s\S]*?)<\/sup>/g, '<span class="umop"><span class="mup">$2</span><span class="msym">∫</span><span class="mlo">$1</span></span>');
     // real fractions: a/b, (..)/(..), [..]/h, df/dx (not for words like en/of)
     // a function value like f(x), f'(x), R(q) or ⟨f⟩(x) stays whole in the numerator (not "f · x/x")
-    var opnd = '(\\[[^\\[\\]]{1,80}\\]|(?:⟨[A-Za-z]⟩|(?<![A-Za-z0-9])[A-Za-z][′\']?)?\\((?:[^()]|\\([^()]*\\)){1,80}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
+    var opnd = '(\\[[^\\[\\]]{1,240}\\]|(?:⟨[A-Za-z]⟩|(?<![A-Za-z0-9])[A-Za-z][′\']?)?\\((?:[^()]|\\([^()]*\\)){1,240}\\)|√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var tok = '(√?[∂A-Za-z0-9′\'²³ⁿ.!α-ωπ∞]+(?:<su[bp]>[^<]{0,20}<\\/su[bp]>)*)';
     var frac = function (all, a, b) {
       if (/^[A-Za-z]{3,}$/.test(a) && /^[A-Za-z]{3,}$/.test(b)) return all;
+      var dot = '';
+      if (/\.$/.test(b)) { b = b.slice(0, -1); dot = '.'; }
+      if (!b) return all;
       var strip = function (x) { return (/^\(.*\)$/.test(x) && x.indexOf(')') === x.length - 1) || /^\[.*\]$/.test(x) ? x.slice(1, -1) : x; };
-      return '<span class="ufrac"><span>' + strip(a) + '</span><span>' + strip(b) + '</span></span>';
+      return '<span class="ufrac"><span>' + strip(a) + '</span><span>' + strip(b) + '</span></span>' + dot;
     };
+    // the argument of the function: (…), or a short term like x, 7x, 2z, cos²2x (not a word such as "is")
+    var fn = '(\\d*(?:bgsin|bgcos|bgtan|sin|cos|tan|cot|ln|log|exp)(?:<sup>[^<]{0,6}<\\/sup>|[²³⁴⁵])?\\s?(?:\\((?:[^()]|\\([^()]*\\)){1,60}\\)|\\d*[a-zα-ωπ](?![a-z])[0-9²³⁴⁵]*))';
+    var ffrac = function (all, a, b) {
+      if (/π/.test(a) && /^\s*\d+\.?\s*$/.test(b)) return all; // sin π/6 is sin(π/6)
+      return frac(all, a, b);
+    };
+    h = h.replace(new RegExp('(?<![A-Za-z])' + fn + '\\s{0,3}\\/\\s{0,3}(?:' + fn + '|' + opnd + ')', 'g'), function (all, a, b, c) { return ffrac(all, a, b != null ? b : c); });
+    h = h.replace(new RegExp(opnd + '\\s{0,3}\\/\\s{0,3}' + fn, 'g'), frac);
     h = h.replace(new RegExp(tok + '\\s{0,3}\\/\\s{0,3}' + tok, 'g'), frac); // simple ones first (also inside brackets)
     h = h.replace(new RegExp(opnd + '\\s{0,3}\\/\\s{0,3}' + opnd, 'g'), frac);
     h = h.replace(/\(\s*([a-z])<sub>ij<\/sub>\s*\)/, function (all, v) {
@@ -910,7 +931,7 @@
     '.up-ans{padding:14px 16px;border-radius:14px;border:2px solid var(--accent,#1F3FB5);display:block;line-height:1.6;animation:upin .25s ease}.up-ans>*+*{margin-top:10px}.up-res{font-size:1.12rem}.up-ans figure{margin:0}.up-ans svg{max-width:100%;height:auto;color:var(--ink,#111)}' +
     '.up-ans .pit,.up-ans .exam{margin:0;padding:10px 12px;border-radius:12px;background:var(--accent-soft,#e1e7fa)}.up-ok{color:#2a8a4a;font-weight:700}' +
     '#uptrain .up-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line,#ddd);background:var(--surface,#fff)}#uptrain .up-foot>.btn:only-of-type{grid-column:1/-1}' +
-    '#uptrain .up-foot .btn{min-height:50px}.up-nav{grid-column:1/-1;display:flex;justify-content:space-between}.up-chat .up-steps li{background:rgba(127,127,127,.12)}.up-chat details{margin-top:8px}.up-chat svg{max-width:100%;height:auto}' +
+    '#uptrain .up-foot .btn{min-height:50px}.up-card{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}.up-card>*{min-width:0}.up-steps{grid-template-columns:minmax(0,1fr)}.up-steps>li{min-width:0}.up-nav{grid-column:1/-1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;min-width:0}.up-nav>*{flex:0 1 auto;min-width:0}@media(max-width:560px){.up-nav .hard-btn{order:5;flex:1 1 100%}}.up-chat .up-steps li{background:rgba(127,127,127,.12)}.up-chat details{margin-top:8px}.up-chat svg{max-width:100%;height:auto}' +
     '@keyframes upin{from{transform:translateY(6px)}to{opacity:1;transform:none}}@media(min-width:760px){#uptrain .up-foot{max-width:712px;width:100%;margin:0 auto;border:0;background:none}}';
   css.textContent += '.mmat{display:inline-grid;gap:.3em .9em;vertical-align:middle;padding:.35em .6em;margin:.3em .25em;border-left:1.8px solid currentColor;border-right:1.8px solid currentColor;text-align:center;line-height:1.4;background:linear-gradient(currentColor,currentColor) left top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) left bottom/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right top/.45em 1.8px no-repeat,linear-gradient(currentColor,currentColor) right bottom/.45em 1.8px no-repeat}.mmat.par{border-radius:.7em;background:none}.mmat.det{background:none}.fc-ex{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft,#e1e7fa)}' +
     '.hard-row{display:flex;justify-content:flex-end;margin-top:10px}.hard-btn{color:#B35C00;border-color:#F1C48B}.hard-btn.on{background:#FFF1DC;color:#8A4500;border-color:#E8A24A;font-weight:600}.hard-tag{margin:0 0 6px;font-weight:600;color:#8A4500;font-size:.9rem}' +
@@ -921,7 +942,7 @@
     '.up-link{display:flex;align-items:center;gap:8px;margin:6px 0 -2px}.up-link select{min-height:34px;padding:4px 8px;font-size:.85rem;flex:1}' +
     '#study .up-embed{max-height:52vh;overflow:auto;text-align:left;margin:10px auto 0;width:min(640px,100%);color:var(--ink,#111)}#study .up-embed details{margin-top:4px}#study .up-embed summary{list-style:none;cursor:pointer;display:inline-flex}' +
     '.meq{display:inline-block;padding-left:1.4em}.fc .up-res,.fc .pit{text-align:left}.up-res .math{line-height:2}' +
-    '.ufrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em;line-height:1.15}.ufrac>span:first-child{border-bottom:1px solid currentColor;padding:0 .15em}.ufrac>span{font-size:.92em;padding:0 .1em}' +
+    '.ufrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:.3em .18em;line-height:1.2}.ufrac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em .12em}.ufrac>span{font-size:1em;padding:.12em .2em 0}.ufrac .ufrac>span{font-size:.94em}.up-steps .tex.texd,.up-res .tex.texd{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.2em 0}.up-steps li>div,.up-res{min-width:0;overflow-wrap:anywhere}.tex .katex{font-size:1.12em}' +
     '.math{font-family:"STIX Two Text","Cambria Math","Cambria","Latin Modern Roman","Times New Roman",serif;font-size:1.08em;letter-spacing:.005em}' +
     '.math sub,.math sup{font-size:.68em;line-height:0}.math sup{vertical-align:.55em}.math sub{vertical-align:-.3em}' +
     '.umop{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .15em;line-height:1}.umop .msym{font-size:1.55em;line-height:1}.umop.lim .msym{font-size:1em;font-style:normal}' +
