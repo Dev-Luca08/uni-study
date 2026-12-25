@@ -69,3 +69,19 @@ Regels:
 - Grid-kolommen op gsm altijd `minmax(0, 1fr)`, nooit `1fr`: anders maakt de cirkel de pagina breder dan het scherm.
 - Draai `node tests/gonio-math.test.js` na elke wijziging: alle controles moeten slagen.
 - Zet geen punt direct na een breuk in een oefentekst: die punt komt dan in de noemer.
+
+## Uitgewerkte oefeningen: de vaste stijl (zoals WC4 reeks 4–7)
+
+- Opgave in KaTeX: `"q": "\\(\\displaystyle \\lim_{x \\to 2} \\dfrac{…}{…}\\)"`.
+- Elke stap begint met een vette titel (`<b>Invullen</b><br>` of `<b>a = 1: ontbinden en wegdelen</b>`), dan uitleg in gewoon Nederlands: wát je doet en vooral wáárom. Geen "Stap 1" in de tekst: de app nummert zelf.
+- Elke berekening op een eigen regel met `$$…$$`. Geen lange ketens op één regel en geen `\qquad` met twee formules naast elkaar: dat is te breed op een gsm.
+- Rekenregel apart in een kader: `<div class="up-rule"><b>Rekenregel</b> $$…$$</div>`.
+- Extra uitleg die je kan openklappen: `<details class="up-why"><summary>Waarom? …</summary><div>…</div></details>`.
+- Bij limieten: eerst invullen, dan het stappenplan (getal/getal → klaar, 0/getal → 0, getal/0 → links en rechts apart, 0/0 → ontbinden, toegevoegde of l'Hôpital, ∞/∞ → hoogste machten). Bij meerdere waarden van a: elke a een eigen stap. Het stappenplan staat als `<ol class="up-plan">` in een `up-rule`.
+- Kortste juiste methode, maar zonder sprongen. Eindantwoord: `$$… = \\boxed{…}$$`, of `<b>Antwoord</b> …` als het tekst is.
+- Na een wijziging: verhoog de `ver` van het pakket in `wiskunde/manifest.json` en controleer in een browser (desktop 1280 px en gsm 390 px) dat er geen `.katex-error` is, geen ruwe LaTeX zichtbaar is en geen formule breder is dan het scherm.
+
+## Werkwijze
+
+- Nooit rechtstreeks naar `main` pushen en nooit force-pushen: maak een branch, open een PR en merge die. GitHub Pages zet de site dan binnen ongeveer een minuut online.
+- Antwoord de gebruiker in het Nederlands (informeel Vlaams is oké). Alles moet in Uni Study zelf komen, niet in losse bestanden of artifacts.
