@@ -787,7 +787,10 @@
   // built-in course content: a folder with a manifest per course (matched on the course name)
   var BUILTIN = [{ dir: 'wiskunde', match: 'wiskunde' }, { dir: 'recht', match: 'recht' }];
   async function builtin() {
-    var lc = g('listCourses'); if (building || !lc) return; building = true;
+    var lc = g('listCourses'); if (building || !lc) return;
+    // wait until your account is loaded: sorting a stale copy on this device overwrote real progress (Lucy, 26/12)
+    var S = g('Sync'); if (S && (!S.ready || (S.user && S.status !== 'cloud'))) { if (++builtinTries < 40) setTimeout(builtin, 3000); return; }
+    building = true;
     var any = false;
     try {
       for (var bi = 0; bi < BUILTIN.length; bi++) {
